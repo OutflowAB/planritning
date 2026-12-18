@@ -13,7 +13,7 @@ let package = Package(
         .iOSApplication(
             name: "Ritby",
             targets: ["AppModule"],
-            bundleIdentifier: "se.planritning.skanner",
+            bundleIdentifier: "se.outflow.ritby",
             teamIdentifier: "2B46CQ833J",
             displayVersion: "1.0",
             bundleVersion: "1",
