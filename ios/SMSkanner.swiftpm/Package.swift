@@ -14,7 +14,7 @@ let package = Package(
             name: "SM Skanner",
             targets: ["AppModule"],
             bundleIdentifier: "se.planritning.skanner",
-            teamIdentifier: "",
+            teamIdentifier: "2B46CQ833J",
             displayVersion: "1.0",
             bundleVersion: "1",
             appIcon: .placeholder(icon: .leaf),
