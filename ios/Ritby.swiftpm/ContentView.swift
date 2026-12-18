@@ -11,6 +11,8 @@ struct ContentView: View {
 
     @State private var phase = Phase.start
     @State private var stopRequested = false
+    /// Set when the scan ended on RoomPlan's size limit, so the result says it is partial.
+    @State private var limitReached = false
 
     var body: some View {
         switch phase {
@@ -19,7 +21,7 @@ struct ContentView: View {
 
         case .scanning:
             ZStack(alignment: .bottom) {
-                RoomCaptureScreen(stopRequested: stopRequested, onFinish: finish)
+                RoomCaptureScreen(stopRequested: stopRequested, onFinish: finish, onLimitReached: { limitReached = true })
                     .ignoresSafeArea()
                 Button(stopRequested ? "Bearbetar…" : "Klar") {
                     stopRequested = true
@@ -31,7 +33,7 @@ struct ContentView: View {
             }
 
         case .finished(let files):
-            ResultView(files: files, onNewScan: startScan)
+            ResultView(files: files, limitReached: limitReached, onNewScan: startScan)
 
         case .failed(let message):
             MessageView(title: "Skanningen misslyckades", message: message, action: "Försök igen", onAction: startScan)
@@ -40,6 +42,7 @@ struct ContentView: View {
 
     private func startScan() {
         stopRequested = false
+        limitReached = false
         phase = .scanning
     }
 
@@ -84,6 +87,7 @@ private struct StartView: View {
 
 private struct ResultView: View {
     let files: ScanFiles
+    let limitReached: Bool
     let onNewScan: () -> Void
 
     var body: some View {
@@ -92,6 +96,12 @@ private struct ResultView: View {
                 Text("Skanningen är klar")
                     .font(.title2.bold())
                     .padding(.top, 8)
+                if limitReached {
+                    Text("Skanningen blev för stor och stoppades. Det som hann skannas är sparat. Skanna resten som en ny skanning.")
+                        .font(.footnote)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.orange)
+                }
                 PlanPreview(scan: files.scan)
                     .frame(height: 320)
                     .frame(maxWidth: .infinity)

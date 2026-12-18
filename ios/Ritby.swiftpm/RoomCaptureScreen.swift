@@ -8,9 +8,11 @@ import SwiftUI
 struct RoomCaptureScreen: UIViewRepresentable {
     var stopRequested: Bool
     var onFinish: (Result<CapturedRoom, any Error>) -> Void
+    /// Called just before `onFinish` when the scan hit RoomPlan's size limit but still gave a room.
+    var onLimitReached: () -> Void = {}
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onFinish: onFinish)
+        Coordinator(onFinish: onFinish, onLimitReached: onLimitReached)
     }
 
     func makeUIView(context: Context) -> RoomCaptureView {
@@ -22,6 +24,7 @@ struct RoomCaptureScreen: UIViewRepresentable {
 
     func updateUIView(_ view: RoomCaptureView, context: Context) {
         context.coordinator.onFinish = onFinish
+        context.coordinator.onLimitReached = onLimitReached
         if stopRequested, !context.coordinator.isStopped {
             context.coordinator.isStopped = true
             view.captureSession.stop()
@@ -38,10 +41,12 @@ struct RoomCaptureScreen: UIViewRepresentable {
     @objc(SMRoomCaptureCoordinator)
     final class Coordinator: NSObject, @preconcurrency RoomCaptureViewDelegate {
         var onFinish: (Result<CapturedRoom, any Error>) -> Void
+        var onLimitReached: () -> Void
         var isStopped = false
 
-        init(onFinish: @escaping (Result<CapturedRoom, any Error>) -> Void) {
+        init(onFinish: @escaping (Result<CapturedRoom, any Error>) -> Void, onLimitReached: @escaping () -> Void) {
             self.onFinish = onFinish
+            self.onLimitReached = onLimitReached
             super.init()
         }
 
@@ -55,7 +60,13 @@ struct RoomCaptureScreen: UIViewRepresentable {
 
         func captureView(didPresent processedResult: CapturedRoom, error: (any Error)?) {
             if let error {
-                onFinish(.failure(error))
+                // Too big a scene ends the scan, but RoomPlan still builds the room scanned so far.
+                if (error as? RoomCaptureSession.CaptureError) == .exceedSceneSizeLimit {
+                    onLimitReached()
+                    onFinish(.success(processedResult))
+                } else {
+                    onFinish(.failure(error))
+                }
             } else {
                 onFinish(.success(processedResult))
             }
