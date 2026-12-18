@@ -1,5 +1,5 @@
 /**
- * The phone's LiDAR mesh as it is stored (see ios/SMSkanner.swiftpm/MeshCollector.swift, model()), once its
+ * The phone's LiDAR mesh as it is stored (see ios/Ritby.swiftpm/MeshCollector.swift, model()), once its
  * pieces are joined and inflated (raw deflate). Little-endian:
  *   "SMM2" (or "SMM1", which has no colours), u32 vertex count, u32 face count,
  *   f32 x, y, z per vertex (metres, y up, as ARKit has them),

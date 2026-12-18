@@ -1,6 +1,6 @@
 // swift-tools-version: 6.2
 
-// An app package: open SMSkanner.swiftpm in Xcode and run it on a LiDAR iPhone. RoomPlan does
+// An app package: open Ritby.swiftpm in Xcode and run it on a LiDAR iPhone. RoomPlan does
 // not work in the simulator.
 
 import AppleProductTypes

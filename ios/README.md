@@ -10,7 +10,7 @@ Minimal RoomPlan-app: skanna ett rum med en LiDAR-iPhone och skicka det direkt t
 2. **Xcode → Settings → Accounts**: lägg till ditt Apple-ID. Ett gratis konto räcker.
 3. På iPhonen: **Inställningar → Integritet och säkerhet → Utvecklarläge** → på (telefonen startar om).
 4. Anslut iPhonen med kabel och lås upp den.
-5. I Xcode: **File → Open…** och välj mappen `ios/SMSkanner.swiftpm`.
+5. I Xcode: **File → Open…** och välj mappen `ios/Ritby.swiftpm`.
 6. Välj appen **Ritby** i projektlistan → **Signing & Capabilities** → välj ditt team
    ("Personal Team").
 7. Välj din iPhone som mål högst upp och tryck **Run** (⌘R).
@@ -59,7 +59,7 @@ Klienten (`WebAppClient.swift`) kan provas på en Mac mot en LOKAL server:
 
 ```bash
 WEBAPP_URL=http://localhost:3000 WEBAPP_EMAIL=… WEBAPP_PASSWORD=… \
-swiftc -swift-version 6 -default-isolation MainActor ios/SMSkanner.swiftpm/WebAppClient.swift ios/UploadCheck/main.swift -o /tmp/upload-check && /tmp/upload-check
+swiftc -swift-version 6 -default-isolation MainActor ios/Ritby.swiftpm/WebAppClient.swift ios/UploadCheck/main.swift -o /tmp/upload-check && /tmp/upload-check
 ```
 
 Den loggar in, skickar en liten skanning och provar felfallen (fel lösenord, ingen inloggning,
@@ -75,7 +75,7 @@ servern nåbar ej, ogiltig skanning). Tre planer skapas under Skannare (en med g
   utan Xcode:
 
 ```bash
-swiftc -swift-version 6 ios/SMSkanner.swiftpm/ScanPlan.swift ios/SMSkanner.swiftpm/MeshSummary.swift ios/ScanPlanCheck/main.swift -o /tmp/scan-check && /tmp/scan-check
+swiftc -swift-version 6 ios/Ritby.swiftpm/ScanPlan.swift ios/Ritby.swiftpm/MeshSummary.swift ios/ScanPlanCheck/main.swift -o /tmp/scan-check && /tmp/scan-check
 ```
 
 Formatet beskrivs i `lib/floorplan/scan-import.ts`.

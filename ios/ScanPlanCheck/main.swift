@@ -1,7 +1,7 @@
 import Foundation
 
 // Checks the scan geometry without a phone or Xcode:
-//   swiftc ios/SMSkanner.swiftpm/ScanPlan.swift ios/SMSkanner.swiftpm/MeshSummary.swift ios/ScanPlanCheck/main.swift -o /tmp/scan-check && /tmp/scan-check
+//   swiftc ios/Ritby.swiftpm/ScanPlan.swift ios/Ritby.swiftpm/MeshSummary.swift ios/ScanPlanCheck/main.swift -o /tmp/scan-check && /tmp/scan-check
 
 func check(_ condition: Bool, _ message: String, line: Int = #line) {
     if !condition {

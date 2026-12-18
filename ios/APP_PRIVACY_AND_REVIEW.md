@@ -2,7 +2,7 @@
 
 ## 1. App Privacy (App Store Connect → App Privacy)
 
-These match `SMSkanner.swiftpm/PrivacyInfo.xcprivacy` and the policy at `/integritet`.
+These match `Ritby.swiftpm/PrivacyInfo.xcprivacy` and the policy at `/integritet`.
 
 **Do you or your third-party partners collect data from this app?** Yes.
 

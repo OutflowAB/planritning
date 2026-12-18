@@ -2,7 +2,7 @@ import Foundation
 
 // Checks the app's web client against a LOCAL server, without a phone or Xcode:
 //   WEBAPP_URL=http://localhost:3000 WEBAPP_EMAIL=… WEBAPP_PASSWORD=… \
-//   swiftc -swift-version 6 -default-isolation MainActor ios/SMSkanner.swiftpm/WebAppClient.swift ios/UploadCheck/main.swift -o /tmp/upload-check && /tmp/upload-check
+//   swiftc -swift-version 6 -default-isolation MainActor ios/Ritby.swiftpm/WebAppClient.swift ios/UploadCheck/main.swift -o /tmp/upload-check && /tmp/upload-check
 // It creates three plans on that server (under Skannare); delete them there afterwards.
 
 func check(_ condition: Bool, _ message: String, line: Int = #line) {
