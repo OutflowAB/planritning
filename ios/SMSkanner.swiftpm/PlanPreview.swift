@@ -43,7 +43,7 @@ struct PlanPreview: View {
                 if let (a, b) = span(opening) { line(a, b, Color(.systemBackground), width: wallWidth + 2) }
             }
             for window in scan.windows {
-                if let (a, b) = span(window) { line(a, b, .blue, width: wallWidth * 0.7) }
+                if let (a, b) = span(window) { line(a, b, .accentColor, width: wallWidth * 0.7) }
             }
             for door in scan.doors {
                 if let (a, b) = span(door) {
