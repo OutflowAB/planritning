@@ -1,11 +1,11 @@
-# App Store listing: SM Skanner
+# App Store listing: Ritby
 
 Fill these into App Store Connect → the app → App Store tab. Swedish is the primary language;
 English is optional. Limits are Apple's.
 
 ## Swedish (primary)
 
-**Namn** (max 30): `SM Skanner`
+**Namn** (max 30): `Ritby`
 
 **Undertitel** (max 30): `Skanna rum till planritning`
 
@@ -15,7 +15,7 @@ English is optional. Limits are Apple's.
 **Beskrivning** (max 4000):
 
 ```
-SM Skanner mäter upp rum med iPhonens LiDAR-sensor och skickar skanningen direkt till webbtjänsten Redraw, där den blir en planritning.
+Ritby mäter upp rum med iPhonens LiDAR-sensor och skickar skanningen direkt till webbtjänsten Redraw, där den blir en planritning.
 
 SÅ FUNGERAR DET
 1. Tryck på Starta skanning och gå långsamt runt i rummet. Rikta kameran mot väggar, dörrar och fönster.
@@ -49,14 +49,14 @@ Skanningen skickas bara när du trycker på knappen. Appen använder inga reklam
 
 ## English (optional second language)
 
-**Name:** `SM Skanner`
+**Name:** `Ritby`
 **Subtitle:** `Scan rooms into floor plans`
 **Promotional text:** `Scan a room with your iPhone's LiDAR and send it straight to your floor plan service.`
 
 **Description:**
 
 ```
-SM Skanner measures rooms with the iPhone's LiDAR sensor and sends the scan straight to the Redraw web service, where it becomes a floor plan.
+Ritby measures rooms with the iPhone's LiDAR sensor and sends the scan straight to the Redraw web service, where it becomes a floor plan.
 
 HOW IT WORKS
 1. Tap Start scanning and walk slowly around the room. Point the camera at walls, doors and windows.
@@ -83,6 +83,8 @@ send screen, the plan in the web app. No real customer addresses or names visibl
 ## Before you submit, check
 
 - The device list above matches `RoomCaptureSession.isSupported` on the phones you tested.
-- "Redraw" and "SM" are what you want shown publicly. The name SM Skanner implies
-  SkandiaMäklarna; confirm they approve using it in the App Store.
+- The name "Ritby" must be free in the App Store. App Store Connect tells you when you create the
+  app. If it is taken, use a variant such as "Ritby Skanner" and rename it in the same places.
+- "Redraw" is the web service's name, shown in the description. Confirm that is what you want
+  public, and that SkandiaMäklarna agrees to being named if the text ever mentions them.
 - The listing must not mention features the app lacks.

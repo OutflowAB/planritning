@@ -7,11 +7,11 @@ import AppleProductTypes
 import PackageDescription
 
 let package = Package(
-    name: "SM Skanner",
+    name: "Ritby",
     platforms: [.iOS("17.0")],
     products: [
         .iOSApplication(
-            name: "SM Skanner",
+            name: "Ritby",
             targets: ["AppModule"],
             bundleIdentifier: "se.planritning.skanner",
             teamIdentifier: "2B46CQ833J",

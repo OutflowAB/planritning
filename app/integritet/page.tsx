@@ -4,7 +4,7 @@ import { PRODUCT_NAME, TENANT } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: `Integritetspolicy · ${PRODUCT_NAME}`,
-  description: `Så hanterar ${PRODUCT_NAME} och appen SM Skanner dina personuppgifter.`,
+  description: `Så hanterar ${PRODUCT_NAME} och appen Ritby dina personuppgifter.`,
 };
 
 const CONTROLLER = {
@@ -31,7 +31,7 @@ export default function PrivacyPage() {
       <p className="mt-2 text-sm text-stone-500">Senast uppdaterad {UPDATED}</p>
 
       <p className="mt-6 text-[15px] leading-relaxed text-stone-700">
-        Den här policyn gäller webbtjänsten {PRODUCT_NAME} och iPhone-appen SM Skanner. Tjänsten
+        Den här policyn gäller webbtjänsten {PRODUCT_NAME} och iPhone-appen Ritby. Tjänsten
         används av {TENANT.name} för att ladda upp, rita om och hantera planritningar. Appen
         skannar rum med iPhonens LiDAR-sensor och skickar skanningen till webbtjänsten.
       </p>

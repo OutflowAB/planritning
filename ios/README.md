@@ -1,4 +1,4 @@
-# SM Skanner (iOS)
+# Ritby (iOS)
 
 Minimal RoomPlan-app: skanna ett rum med en LiDAR-iPhone och skicka det direkt till webbappen
 (under **Skannare**), eller dela det som en fil med AirDrop och importera det under
@@ -11,7 +11,7 @@ Minimal RoomPlan-app: skanna ett rum med en LiDAR-iPhone och skicka det direkt t
 3. På iPhonen: **Inställningar → Integritet och säkerhet → Utvecklarläge** → på (telefonen startar om).
 4. Anslut iPhonen med kabel och lås upp den.
 5. I Xcode: **File → Open…** och välj mappen `ios/SMSkanner.swiftpm`.
-6. Välj appen **SM Skanner** i projektlistan → **Signing & Capabilities** → välj ditt team
+6. Välj appen **Ritby** i projektlistan → **Signing & Capabilities** → välj ditt team
    ("Personal Team").
 7. Välj din iPhone som mål högst upp och tryck **Run** (⌘R).
 8. Första gången vägrar iPhonen öppna appen: **Inställningar → Allmänt → VPN och enhetshantering**

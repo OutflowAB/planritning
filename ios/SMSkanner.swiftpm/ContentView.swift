@@ -69,7 +69,7 @@ private struct StartView: View {
         if isSupported {
             VStack(spacing: 24) {
                 Spacer()
-                Text("SM Skanner")
+                Text("Ritby")
                     .font(.largeTitle.bold())
                 Text("Gå långsamt runt i rummet och rikta kameran mot väggar, dörrar och fönster. Tryck Klar när hela rummet är inringat.")
                     .multilineTextAlignment(.center)

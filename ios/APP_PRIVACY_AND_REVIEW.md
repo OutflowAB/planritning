@@ -42,7 +42,7 @@ remove that key and answer the question again.
 **Notes** (paste this):
 
 ```
-SM Skanner is a companion app for the Redraw web service, used by real-estate brokers at
+Ritby is a companion app for the Redraw web service, used by real-estate brokers at
 SkandiaMäklarna to turn a room scan into a floor plan. It scans a room with the iPhone's LiDAR
 sensor (Apple RoomPlan) and sends the result to the web service.
 

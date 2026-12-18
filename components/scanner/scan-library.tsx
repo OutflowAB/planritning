@@ -43,7 +43,7 @@ function useSiteAddress() {
 }
 
 /**
- * Plans started from a LiDAR scan (the SM Skanner iPhone app, or its .json file) or from a blank
+ * Plans started from a LiDAR scan (the Ritby iPhone app, or its .json file) or from a blank
  * page. Each opens in Verktyg; once saved there it is listed under Planritningar as well.
  */
 export function ScanLibrary() {
@@ -127,7 +127,7 @@ export function ScanLibrary() {
     try {
       scan = JSON.parse(await file.text());
     } catch {
-      setActionError("Filen är inte en skanning. Välj skanning-….json från SM Skanner.");
+      setActionError("Filen är inte en skanning. Välj skanning-….json från Ritby.");
       return;
     }
     // A wrapped file ({ "scan": … }) is accepted as well as the bare scan.
@@ -232,7 +232,7 @@ export function ScanLibrary() {
       <div className="mb-5 flex items-start gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
         <Smartphone size={16} className="mt-0.5 shrink-0 text-stone-500" aria-hidden="true" />
         <p className="text-[13px] leading-5 text-stone-600">
-          Skanna med appen <span className="font-medium text-stone-900">SM Skanner</span> och tryck{" "}
+          Skanna med appen <span className="font-medium text-stone-900">Ritby</span> och tryck{" "}
           <span className="font-medium text-stone-900">Skicka till webbappen</span> med adressen{" "}
           {siteAddress ? (
             <code className="rounded bg-stone-100 px-1 py-0.5 text-[12px] text-stone-800">{siteAddress}</code>
