@@ -17,7 +17,7 @@ let package = Package(
             teamIdentifier: "2B46CQ833J",
             displayVersion: "1.0",
             bundleVersion: "1",
-            appIcon: .placeholder(icon: .leaf),
+            appIcon: .asset("AppIcon"),
             accentColor: .presetColor(.brown),
             supportedDeviceFamilies: [.phone],
             supportedInterfaceOrientations: [.portrait],
