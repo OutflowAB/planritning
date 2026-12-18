@@ -7,10 +7,6 @@ struct SendToWebAppView: View {
     let scanFile: URL
     /// RoomPlan's own data, sent along so a scan that came out wrong can be looked into.
     var roomPlanFile: URL? = nil
-    /// What the LiDAR mesh labelled (prototype).
-    var meshFile: URL? = nil
-    /// The whole mesh, for the 3D view.
-    var modelFile: URL? = nil
 
     @AppStorage("webAppAddress") private var address = ""
     @AppStorage("webAppEmail") private var email = ""
@@ -19,8 +15,6 @@ struct SendToWebAppView: View {
     @AppStorage("webAppSignedIn") private var signedIn = false
     @State private var changingAccount = false
     @State private var status = Status.idle
-    /// Set when the plan went but its 3D view did not.
-    @State private var modelProblem: String?
 
     private enum Status: Equatable {
         case idle
@@ -36,12 +30,6 @@ struct SendToWebAppView: View {
                     .font(.headline)
                     .foregroundStyle(.green)
                 Link("Öppna Skannare i webbappen", destination: page)
-                if let modelProblem {
-                    Text(modelProblem)
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
-                        .multilineTextAlignment(.center)
-                }
             } else if signedIn && !changingAccount {
                 Text("Skickas till \(address) som \(email)")
                     .font(.footnote)
@@ -99,17 +87,8 @@ struct SendToWebAppView: View {
         do {
             let scan = try Data(contentsOf: scanFile)
             let roomPlan = roomPlanFile.flatMap { try? Data(contentsOf: $0) }
-            let meshData = meshFile.flatMap { try? Data(contentsOf: $0) }
             let client = WebAppClient(baseURL: base)
-            let plan = try await client.send(scan: scan, roomPlan: roomPlan, mesh: meshData, email: email, password: password)
-            modelProblem = nil
-            if let model = modelFile.flatMap({ try? Data(contentsOf: $0) }) {
-                do {
-                    try await client.uploadModel(model, planId: plan.id)
-                } catch {
-                    modelProblem = "Planen skickades, men inte 3D-skanningen: \(error.localizedDescription)"
-                }
-            }
+            _ = try await client.send(scan: scan, roomPlan: roomPlan, email: email, password: password)
             password = ""
             signedIn = true
             changingAccount = false

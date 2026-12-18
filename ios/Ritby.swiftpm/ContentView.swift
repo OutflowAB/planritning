@@ -11,7 +11,6 @@ struct ContentView: View {
 
     @State private var phase = Phase.start
     @State private var stopRequested = false
-    @State private var mesh = MeshCollector()
 
     var body: some View {
         switch phase {
@@ -20,7 +19,7 @@ struct ContentView: View {
 
         case .scanning:
             ZStack(alignment: .bottom) {
-                RoomCaptureScreen(session: mesh.session, stopRequested: stopRequested, onFinish: finish)
+                RoomCaptureScreen(stopRequested: stopRequested, onFinish: finish)
                     .ignoresSafeArea()
                 Button(stopRequested ? "Bearbetar…" : "Klar") {
                     stopRequested = true
@@ -41,21 +40,13 @@ struct ContentView: View {
 
     private func startScan() {
         stopRequested = false
-        mesh.stop()
-        mesh = MeshCollector()
-        mesh.start()
         phase = .scanning
     }
 
     private func finish(_ result: Result<CapturedRoom, any Error>) {
         do {
-            let summary = mesh.summary()
-            // The 3D view is a help only; a scan without it still goes on.
-            let model = try? mesh.model()
-            mesh.stop()
-            phase = .finished(try ScanFiles(room: result.get(), mesh: summary, model: model))
+            phase = .finished(try ScanFiles(room: result.get()))
         } catch {
-            mesh.stop()
             phase = .failed(error.localizedDescription)
         }
     }
@@ -110,12 +101,12 @@ private struct ResultView: View {
                 Text("Saknas något? Gör en ny skanning innan du skickar.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                SendToWebAppView(scanFile: files.plan, roomPlanFile: files.roomPlan, meshFile: files.mesh, modelFile: files.model)
+                SendToWebAppView(scanFile: files.plan, roomPlanFile: files.roomPlan)
                 Text("Eller dela filerna med AirDrop och välj Importera skanning under Skannare. Importera filen som inte slutar på \"-roomplan\".")
                     .font(.footnote)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
-                ShareLink(items: [files.plan, files.roomPlan] + [files.model, files.mesh].compactMap { $0 }) {
+                ShareLink(items: [files.plan, files.roomPlan]) {
                     Label("Dela som fil", systemImage: "square.and.arrow.up")
                         .frame(maxWidth: .infinity)
                 }
