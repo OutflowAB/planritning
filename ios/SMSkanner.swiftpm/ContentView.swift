@@ -22,18 +22,6 @@ struct ContentView: View {
             ZStack(alignment: .bottom) {
                 RoomCaptureScreen(session: mesh.session, stopRequested: stopRequested, onFinish: finish)
                     .ignoresSafeArea()
-                // The mesh as a white net over RoomPlan's view (experiment).
-                MeshOverlay(session: mesh.session)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                // Prototype: whether the LiDAR mesh is there and sees windows, live.
-                Text(mesh.status)
-                    .font(.caption.monospacedDigit())
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .padding(.top, 8)
                 Button(stopRequested ? "Bearbetar…" : "Klar") {
                     stopRequested = true
                 }
@@ -95,7 +83,7 @@ private struct StartView: View {
         } else {
             MessageView(
                 title: "LiDAR saknas",
-                message: "Skanningen kräver en iPhone Pro eller iPad Pro med LiDAR-sensor.",
+                message: "Skanningen kräver en iPhone Pro med LiDAR-sensor.",
                 action: nil,
                 onAction: {}
             )
@@ -119,12 +107,6 @@ private struct ResultView: View {
                     .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
                 Text(files.summary)
                     .foregroundStyle(.secondary)
-                if let mesh = files.meshSummary {
-                    Text(meshLine(mesh))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
                 Text("Saknas något? Gör en ny skanning innan du skickar.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -144,16 +126,6 @@ private struct ResultView: View {
             .padding(32)
         }
         .scrollDismissesKeyboard(.interactively)
-    }
-
-    /// What the LiDAR mesh found (prototype), in one line.
-    private func meshLine(_ mesh: MeshSummary) -> String {
-        guard mesh.meshAvailable else { return "Mesh: ingen" + (mesh.experiment.map { " (\($0))" } ?? "") }
-        let total = mesh.faceCounts.values.reduce(0, +)
-        let windows = mesh.faceCounts["window"] ?? 0
-        return mesh.classified
-            ? "Mesh: \(total.formatted()) ytor, varav \(windows.formatted()) fönster"
-            : "Mesh: \(total.formatted()) ytor (utan etiketter)"
     }
 }
 

@@ -15,7 +15,7 @@ let package = Package(
             targets: ["AppModule"],
             bundleIdentifier: "se.planritning.skanner",
             teamIdentifier: "",
-            displayVersion: "0.1",
+            displayVersion: "1.0",
             bundleVersion: "1",
             appIcon: .placeholder(icon: .leaf),
             accentColor: .presetColor(.brown),
@@ -31,6 +31,7 @@ let package = Package(
         .executableTarget(
             name: "AppModule",
             path: ".",
+            resources: [.copy("PrivacyInfo.xcprivacy")],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
     ]
