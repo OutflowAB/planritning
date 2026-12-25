@@ -19,7 +19,7 @@
 		</dict>
 	</array>
 	<!-- E-mail (login), the phone's own id, and scans with their address are sent to the user's own web app for the
-	     app's function. The coordinates stay on the phone, but the address they suggest goes along with a scan that is
+	     app's function. The coordinates only go to Apple's maps, but the address they suggest goes along with a scan that is
 	     sent, and it says where the phone was. So the location is declared as well. -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>

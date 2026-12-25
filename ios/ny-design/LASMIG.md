@@ -57,7 +57,7 @@ Provet för synken och provet för ritningen körs utan telefon. Kommandona stå
 - `Package.swift`: kamerans text nämner nu koden också. Platsens text ligger i `Info.plist`. Versionsnumret väljer du.
 - App Privacy har fått tre rader till: Device ID, Precise Location och Environment Scanning. Se `ios/APP_PRIVACY_AND_REVIEW.md`, där texten till granskaren också är ny.
 - Texterna till App Store i `ios/STORE_LISTING.md` säger Ritby i stället för Redraw. De som ligger ute behöver bytas, bilderna också.
-- `/integritet` på webben ska nämna platsen och telefonens id. Det ordnar Anton.
+- `/integritet` nämner platsen och telefonens id i den nya webben. Den måste vara ute innan appen skickas in till Apple.
 
 ## När du är nöjd
 
