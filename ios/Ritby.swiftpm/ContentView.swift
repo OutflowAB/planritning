@@ -9,7 +9,8 @@ struct ContentView: View {
 
     @State private var place = Place.scan
     @State private var finder = AddressFinder()
-    @State private var isScanning = false
+    @State private var scanning: Scanning?
+    @State private var isCameraOff = false
     @State private var isSigningIn = false
 
     var body: some View {
@@ -25,9 +26,9 @@ struct ContentView: View {
             .tabItem { Label("Skanna", systemImage: "viewfinder") }
             .tag(Place.scan)
 
-            ScansView(sync: sync, onSignIn: { isSigningIn = true }, onStart: start)
+            ScansView(sync: sync, onSignIn: { isSigningIn = true }, onStart: start, onOpen: { scanning = .kept($0) })
                 .tabItem { Label("Skanningar", systemImage: "square.stack") }
-                .badge(sync.waiting)
+                .badge(sync.queue.count)
                 .tag(Place.scans)
 
             AccountView(sync: sync, onSignIn: { isSigningIn = true })
@@ -38,15 +39,21 @@ struct ContentView: View {
         .tint(Color.ritbySignal)
         .preferredColorScheme(.dark)
         .sheet(isPresented: $isSigningIn) { SignInView(sync: sync) }
-        .fullScreenCover(isPresented: $isScanning) { ScanFlow(sync: sync, finder: finder) }
+        .fullScreenCover(item: $scanning) { ScanFlow(sync: sync, finder: finder, start: $0) }
+        .cameraIsOff($isCameraOff)
     }
 
     private func start() {
-        guard RoomCaptureSession.isSupported, !isScanning else { return }
+        guard RoomCaptureSession.isSupported, scanning == nil else { return }
         Task {
             // The first time the phone asks whether it may know where it is, and only then does the camera open.
             await finder.begin()
-            isScanning = true
+            guard await Camera.isAllowed() else {
+                finder.end()
+                isCameraOff = true
+                return
+            }
+            scanning = .new
         }
     }
 }

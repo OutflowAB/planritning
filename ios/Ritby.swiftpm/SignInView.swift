@@ -115,7 +115,7 @@ struct SignInView: View {
             .disabled(isBusy)
         }
         // The camera is asked for only by whoever wants it.
-        .task { canRead = await AVCaptureDevice.requestAccess(for: .video) && CodeReader.canRead }
+        .task { canRead = await Camera.isAllowed() && CodeReader.canRead }
     }
 
     @ViewBuilder private var trouble: some View {

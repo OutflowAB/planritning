@@ -50,7 +50,7 @@ struct AccountView: View {
             Button("Logga ut", role: .destructive) { Task { await sync.signOut() } }
             Button("Avbryt", role: .cancel) {}
         } message: {
-            if sync.waiting > 0 { Text("Det som väntar på att skickas ligger kvar i telefonen tills någon loggar in igen.") }
+            if !sync.queue.isEmpty { Text("Det som inte är skickat ligger kvar i telefonen.") }
         }
     }
 }

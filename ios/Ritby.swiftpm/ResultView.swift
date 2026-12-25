@@ -6,6 +6,7 @@ struct ResultView: View {
     /// How it goes for the scan on its way to the office.
     enum Sending: Equatable {
         case ready
+        /// It goes by itself, also when one leaves the page.
         case sending
         case sent
         /// It is safe on the phone, and goes by itself when it can.
@@ -16,15 +17,15 @@ struct ResultView: View {
 
         var isOnItsWay: Bool {
             switch self {
-            case .sent, .waits, .needsLogin: true
-            case .ready, .sending, .failed: false
+            case .sending, .sent, .waits, .needsLogin: true
+            case .ready, .failed: false
             }
         }
     }
 
     let home: HomeModel
     var office: String? = nil
-    @Binding var address: String
+    let address: String
     /// The address is what the phone thinks, and nobody has said that it is right.
     let isGuess: Bool
     /// RoomPlan stopped by itself, so a part of the home may be missing.
@@ -36,14 +37,13 @@ struct ResultView: View {
     let onNewScan: () -> Void
 
     @State private var isUp = false
-    @State private var asksToStartOver = false
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     var body: some View {
         RitbyPage(top: 0) {
             RitbyHeading(heading)
                 .contentTransition(.opacity)
-            PlanSheet(home: home, address: address, isGuess: isGuess, office: office, onEditAddress: sending == .ready ? onEditAddress : nil)
+            PlanSheet(home: home, address: address, isGuess: isGuess, office: office, onEditAddress: sending.isOnItsWay ? nil : onEditAddress)
                 .frame(minHeight: 300, maxHeight: .infinity)
                 .padding(EdgeInsets(top: 18, leading: 8, bottom: 20, trailing: 8))
                 .offset(y: isUp || reducesMotion ? 0 : 24)
@@ -54,11 +54,9 @@ struct ResultView: View {
         .animation(.spring(duration: 0.4), value: sending)
         .sensoryFeedback(.success, trigger: sending) { _, now in now == .sent }
         .onAppear { withAnimation(.spring(duration: 0.45, bounce: 0.15)) { isUp = true } }
-        .confirmationDialog("Skanningen är inte skickad", isPresented: $asksToStartOver, titleVisibility: .visible) {
-            Button("Skanna på nytt", role: .destructive, action: onNewScan)
-            Button("Behåll den här", role: .cancel) {}
-        } message: {
-            Text("Den försvinner när du börjar om.")
+        // Whoever cannot see the page hears how it went.
+        .onChange(of: sending) { _, now in
+            if let words = spoken(now) { AccessibilityNotification.Announcement(words).post() }
         }
     }
 
@@ -67,6 +65,16 @@ struct ResultView: View {
         case .ready, .sending, .failed: "Skanningen är klar"
         case .sent: "Klar på datorn"
         case .waits, .needsLogin: "Sparad i telefonen"
+        }
+    }
+
+    private func spoken(_ sending: Sending) -> String? {
+        switch sending {
+        case .ready: nil
+        case .sending: "Skickar"
+        case .sent: "Klar på datorn. Ligger under Skannare."
+        case .waits(let why), .failed(let why): why
+        case .needsLogin: "Sparad i telefonen. Logga in så skickas den."
         }
     }
 
@@ -112,18 +120,19 @@ struct ResultView: View {
             if sending == .needsLogin {
                 Button("Logga in", action: onSignIn).buttonStyle(.ritbyMain)
                 Button("Skanna nästa bostad", action: onNewScan).buttonStyle(.ritbyQuiet)
+            } else if sending == .sending {
+                Button {} label: { Label("Skickar…", systemImage: "arrow.up") }
+                    .buttonStyle(.ritbyMain)
+                    .disabled(true)
+                Button("Skanna nästa bostad", action: onNewScan).buttonStyle(.ritbyQuiet)
             } else if sending.isOnItsWay {
                 Button(action: onNewScan) { Label("Skanna nästa bostad", systemImage: "viewfinder") }
                     .buttonStyle(.ritbyMain)
             } else {
-                Button(action: onSend) {
-                    Label(sending == .sending ? "Skickar…" : "Skicka till kontoret", systemImage: "arrow.up")
-                }
-                .buttonStyle(.ritbyMain)
-                Button("Ny skanning") { asksToStartOver = true }
-                    .buttonStyle(.ritbyQuiet)
+                Button(action: onSend) { Label("Skicka till kontoret", systemImage: "arrow.up") }
+                    .buttonStyle(.ritbyMain)
+                Button("Ny skanning", action: onNewScan).buttonStyle(.ritbyQuiet)
             }
         }
-        .disabled(sending == .sending)
     }
 }

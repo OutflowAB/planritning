@@ -5,9 +5,12 @@ struct ScansView: View {
     let sync: Sync
     let onSignIn: () -> Void
     let onStart: () -> Void
+    /// A scan that is only on this phone.
+    let onOpen: (Outbox.Waiting) -> Void
 
     @State private var renamed: Scan?
     @State private var deleted: Scan?
+    @State private var thrown: Outbox.Waiting?
     @State private var trouble: String?
     @Environment(\.scenePhase) private var scenePhase
 
@@ -41,6 +44,18 @@ struct ScansView: View {
         } message: { _ in
             Text("Den försvinner på kontoret också.")
         }
+        .confirmationDialog(
+            "Släng skanningen?", isPresented: Binding { thrown != nil } set: { if !$0 { thrown = nil } },
+            titleVisibility: .visible, presenting: thrown
+        ) { scan in
+            Button("Släng", role: .destructive) { Task { await sync.discard(scan.file) } }
+            Button("Avbryt", role: .cancel) {}
+        } message: { scan in
+            Text(
+                scan.isKept && !scan.mayHaveArrived
+                    ? "Den finns bara i den här telefonen." : "Den tas bort från telefonen. Har den redan kommit fram ligger den kvar på kontoret."
+            )
+        }
         .alert(trouble ?? "", isPresented: Binding { trouble != nil } set: { if !$0 { trouble = nil } }) { Button("OK") {} }
         .task(id: scenePhase) {
             // The web only answers when something has changed.
@@ -51,13 +66,19 @@ struct ScansView: View {
         }
     }
 
+    private func says(_ scan: Outbox.Waiting) -> String {
+        if let why = scan.refusal { return why }
+        if scan.isKept { return "Inte skickad" }
+        return sync.message ?? (sync.login == nil ? "Skickas när du har loggat in" : "Skickas nu")
+    }
+
     private var list: some View {
         List {
             ForEach(sync.queue) { scan in
-                WaitingRow(scan: scan, says: scan.refusal ?? sync.message ?? (sync.login == nil ? "Skickas när du har loggat in" : "Skickas nu"))
+                Button { onOpen(scan) } label: { WaitingRow(scan: scan, says: says(scan)) }
                     .modifier(RitbyRow())
-                    .swipeActions {
-                        Button("Släng", systemImage: "trash", role: .destructive) { Task { await sync.discard(scan.file) } }
+                    .swipeActions(allowsFullSwipe: false) {
+                        Button("Släng", systemImage: "trash") { thrown = scan }.tint(.red)
                     }
             }
             ForEach(sync.scans ?? []) { scan in
@@ -75,7 +96,13 @@ struct ScansView: View {
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
-                    .task(id: sync.scans?.count) { await sync.fetchMore() }
+                    .task(id: sync.scans?.count) {
+                        // Tried again for as long as one looks at it.
+                        while sync.hasMore, !Task.isCancelled {
+                            await sync.fetchMore()
+                            try? await Task.sleep(for: .seconds(3))
+                        }
+                    }
             }
         }
         .listStyle(.insetGrouped)

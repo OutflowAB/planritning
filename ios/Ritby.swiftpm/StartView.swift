@@ -23,10 +23,10 @@ struct StartView: View {
             ShownHome()
                 .frame(minHeight: 200, maxHeight: .infinity)
                 .padding(.horizontal, -12)
-            if sync.waiting > 0 {
+            if !sync.queue.isEmpty {
                 Button(action: onShowWaiting) {
                     HStack {
-                        Text(sync.waiting == 1 ? "En skanning väntar på att skickas" : "\(sync.waiting) skanningar väntar på att skickas")
+                        Text(sync.queue.count == 1 ? "En skanning är inte skickad än" : "\(sync.queue.count) skanningar är inte skickade än")
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: 8)
                         Image(systemName: "chevron.right").foregroundStyle(Color.ritbySoft)

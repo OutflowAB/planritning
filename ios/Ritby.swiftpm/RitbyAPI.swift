@@ -16,7 +16,9 @@ nonisolated struct APIFailure: Error, LocalizedError, Equatable {
     /// The same scan will be refused however many times it is sent.
     var isFinal: Bool { code == "invalid_scan" || code == "invalid_request" || status == 413 }
     /// The web is older than this app: the address is not one of its own.
-    var isOlderWeb: Bool { status == 404 && code == "unreadable" }
+    var isOlderWeb: Bool { status == 404 && isUnreadable }
+    /// Not the server's own words: something on the way answered, or gave up waiting.
+    var isUnreadable: Bool { code == "unreadable" }
 }
 
 extension Error {
@@ -143,7 +145,7 @@ nonisolated struct RitbyAPI {
     }
 
     /// To a web that has no /api/app/v1 yet. The request is the same, and it goes the way version 1.0 sends, with the
-    /// cookie from `WebAppClient.login`. That way has no id for the scan, so an answer that is lost gives two plans.
+    /// cookie from `WebAppClient.login`. That way has no id for the scan, so the same scan twice is two plans.
     func sendAsBefore(_ file: URL) async throws {
         nonisolated struct Answer: Decodable {
             nonisolated struct Image: Decodable { var id: Int }
@@ -192,10 +194,23 @@ nonisolated struct RitbyAPI {
     /// The request for one scan. The files are JSON already, so they are wrapped as they are.
     static func body(scan: Data, roomPlan: Data?, name: String?, limit: Int = 4_000_000) throws -> Data {
         var body = Data(#"{"scan":"#.utf8) + scan
-        if let name { body += Data(#","name":"#.utf8) + (try JSONEncoder().encode(name)) }
         // Only for looking into a scan that came out wrong, so it stays at home when there is no room for it.
-        if let roomPlan, body.count + roomPlan.count + 20 <= limit { body += Data(#","roomPlan":"#.utf8) + roomPlan }
-        return body + Data("}".utf8)
+        if let roomPlan, body.count + roomPlan.count + 1000 <= limit { body += Data(#","roomPlan":"#.utf8) + roomPlan }
+        return try self.body(body + Data("}".utf8), named: name)
+    }
+
+    /// The same request with another name, or with none. The scan is left as it is, to the last decimal.
+    static func body(_ body: Data, named name: String?) throws -> Data {
+        // A quotation mark inside a name is written \", so this is never found in one.
+        guard let scan = body.range(of: Data(#""scan":"#.utf8)) else { throw CocoaError(.fileReadCorruptFile) }
+        let start = try name.map { Data(#"{"name":"#.utf8) + (try JSONEncoder().encode($0)) + Data(",".utf8) } ?? Data("{".utf8)
+        return start + body[scan.lowerBound...]
+    }
+
+    /// The scan alone. RoomPlan's own data always comes last, see above.
+    static func body(withoutRoomPlan body: Data) -> Data {
+        guard let raw = body.range(of: Data(#","roomPlan":"#.utf8)) else { return body }
+        return body[..<raw.lowerBound] + Data("}".utf8)
     }
 
     private func call(
@@ -209,10 +224,13 @@ nonisolated struct RitbyAPI {
         if let tag { request.setValue(tag, forHTTPHeaderField: "If-None-Match") }
         // Pictures may be kept, their addresses change with the plan. Everything else is asked for anew.
         if !path.contains("/sheet?") { request.cachePolicy = .reloadIgnoringLocalCacheData }
+        // What is small answers at once or not at all. A scan may need its time on a poor network.
+        if file == nil { request.timeoutInterval = 15 }
 
         let answer: (data: Data, response: URLResponse)
         if let file {
-            answer = try await URLSession.shared.upload(for: request, fromFile: file)
+            // Read here: a file that has been thrown away would be sent as nothing at all, and nothing is an empty plan.
+            answer = try await URLSession.shared.upload(for: request, from: Data(contentsOf: file))
         } else {
             request.httpBody = body
             answer = try await URLSession.shared.data(for: request)
@@ -223,7 +241,7 @@ nonisolated struct RitbyAPI {
             let refusal = try? JSONDecoder().decode(Refusal.self, from: answer.data)
             throw APIFailure(
                 status: response.statusCode,
-                code: refusal?.code ?? "unreadable",
+                code: refusal.map { $0.code ?? "refused" } ?? "unreadable",
                 message: refusal?.message ?? "Oväntat svar från webben (\(response.statusCode)).",
                 retryAfter: response.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)
             )

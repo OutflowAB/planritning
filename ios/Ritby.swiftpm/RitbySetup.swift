@@ -1,3 +1,4 @@
+import AVFoundation
 import Network
 import SwiftUI
 import UIKit
@@ -44,5 +45,46 @@ struct KeepsInSync: ViewModifier {
             .task {
                 for await path in NWPathMonitor() where path.status == .satisfied { sync.sendNow() }
             }
+    }
+}
+
+enum Camera {
+    /// Asks the first time. After a no only the phone's own settings can change it.
+    static func isAllowed() async -> Bool { await AVCaptureDevice.requestAccess(for: .video) }
+}
+
+extension Sync {
+    static func onThisPhone() -> Sync {
+        let sync = Sync(outbox: Outbox(), about: .thisOne)
+        sync.onSending = TimeToFinish().hold
+        return sync
+    }
+}
+
+extension View {
+    func cameraIsOff(_ isShown: Binding<Bool>) -> some View {
+        alert("Kameran är avstängd för Ritby", isPresented: isShown) {
+            Button("Öppna Inställningar") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
+            Button("Avbryt", role: .cancel) {}
+        } message: {
+            Text("Slå på den i Inställningar, så går det att skanna.")
+        }
+    }
+}
+
+/// Lets a scan reach the office although the phone has been put away. iOS gives about half a minute.
+final class TimeToFinish {
+    private var task = UIBackgroundTaskIdentifier.invalid
+
+    func hold(_ isSending: Bool) {
+        end()
+        guard isSending else { return }
+        task = UIApplication.shared.beginBackgroundTask(withName: "Skicka skanningar") { [weak self] in self?.end() }
+    }
+
+    private func end() {
+        guard task != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(task)
+        task = .invalid
     }
 }

@@ -3,7 +3,7 @@ import UIKit
 
 @main
 struct ScannerApp: App {
-    @State private var sync = Sync(outbox: Outbox(), about: .thisOne)
+    @State private var sync = Sync.onThisPhone()
 
     init() {
         // The large titles are light, like the headings on the other pages. The bar itself is left as the system

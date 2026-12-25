@@ -22,10 +22,10 @@ final class Sync {
     /// When the web last answered.
     private(set) var inStep: Date?
 
-    /// The names of the files that wait to be sent, and the same scans to show.
-    private(set) var pending: Set<String> = []
+    /// The scans that are only on this phone, the newest first.
     private(set) var queue: [Outbox.Waiting] = []
-    var waiting: Int { pending.count }
+    /// How many of them that go by themselves when they can.
+    var waiting: Int { queue.count { !$0.isKept && $0.refusal == nil } }
     /// Why something still waits, in words to show as they are.
     private(set) var message: String?
 
@@ -39,6 +39,9 @@ final class Sync {
     @ObservationIgnored private let kept: UserDefaults
     @ObservationIgnored private let keychain: Keychain
     @ObservationIgnored private var about: AboutPhone
+    /// Told when sending begins and ends, so that the phone can be asked for time to finish it.
+    @ObservationIgnored var onSending: (Bool) -> Void = { _ in }
+    @ObservationIgnored private let hasOwnServer: Bool
     @ObservationIgnored private var isWanted = false
     @ObservationIgnored private var isRunning = false
     @ObservationIgnored private var rest: Task<Void, Never>?
@@ -54,8 +57,18 @@ final class Sync {
         static let office = "officeName"
     }
 
-    init(outbox: Outbox, about: AboutPhone, kept: UserDefaults = .standard, keychain: Keychain = Keychain()) {
+    /// Only a build of one's own can talk to a web of one's own.
+    static var isOwnBuild: Bool {
+        #if DEBUG
+        true
+        #else
+        false
+        #endif
+    }
+
+    init(outbox: Outbox, about: AboutPhone, kept: UserDefaults = .standard, keychain: Keychain = Keychain(), hasOwnServer: Bool = isOwnBuild) {
         self.outbox = outbox
+        self.hasOwnServer = hasOwnServer
         self.about = about
         self.kept = kept
         self.keychain = keychain
@@ -63,7 +76,7 @@ final class Sync {
         office = kept.string(forKey: Key.office)
         login = keychain.load(Login.self, "login")
         if login == nil, kept.bool(forKey: Key.signedIn) {
-            login = Login(server: server, token: nil)
+            login = Login(server: WebAppClient.address(from: address) ?? Self.webApp, token: nil)
             keychain.save(login, "login")
         }
         kept.removeObject(forKey: Key.signedIn)
@@ -75,7 +88,8 @@ final class Sync {
         set { kept.set(newValue, forKey: Key.address) }
     }
 
-    var server: URL { WebAppClient.address(from: address) ?? Self.webApp }
+    /// Where one signs in. In version 1.0 everybody wrote the address, and what was written wrong there must not follow along.
+    var server: URL { (hasOwnServer ? WebAppClient.address(from: address) : nil) ?? Self.webApp }
     var scansPage: URL { (login?.server ?? server).appending(path: "skannare") }
     private var api: RitbyAPI? { login.map { RitbyAPI(server: $0.server, token: $0.token) } }
 
@@ -140,24 +154,30 @@ final class Sync {
 
     // MARK: - What waits to be sent
 
-    /// When the person presses send. The scan is on the disk before the first try to send it. What comes back
-    /// tells how it goes for it: it is in `pending`, it has a `refusal`, or it is sent.
-    @discardableResult
-    func add(scan: Data, roomPlan: Data?, name: String?) async throws -> String {
-        let file = try await outbox.add(scan: scan, roomPlan: roomPlan, name: name)
+    /// As soon as a scan is finished, before anybody has said what is to become of it. What comes back is what it is
+    /// called in `queue` for as long as it is only here.
+    func keep(scan: Data, roomPlan: Data?, name: String?, isPartial: Bool = false) async throws -> String {
+        let file = try await outbox.keep(scan: scan, roomPlan: roomPlan, name: name, isPartial: isPartial)
         await count()
-        sendNow()
         return file
     }
 
-    /// Why the server would not take this scan, if it would not.
-    func refusal(of file: String) -> String? {
-        queue.first { $0.file == file }?.refusal
+    /// When the person presses send. Without a login it waits for one.
+    func send(_ file: String) async throws {
+        try await outbox.release(file)
+        await count()
+        // What was said last was about another one.
+        if login != nil { message = nil }
+        sendNow()
+    }
+
+    func name(_ file: String, _ name: String?) async throws {
+        try await outbox.name(file, name)
+        await count()
     }
 
     private func count() async {
         let queue = await outbox.waitingScans()
-        pending = Set(await outbox.waiting().map(\.lastPathComponent))
         if self.queue != queue { self.queue = queue }
     }
 
@@ -179,10 +199,18 @@ final class Sync {
                 isWanted = false
                 await count()
                 guard let api else { continue }
+                onSending(waiting > 0)
                 await checkIn(with: api)
-                guard waiting > 0, login != nil else { continue }
+                guard waiting > 0, login != nil else {
+                    onSending(false)
+                    if login != nil { message = nil }
+                    continue
+                }
 
+                // Also for what was finished during the call just now.
+                onSending(true)
                 let outcome = await outbox.sendAll(with: api)
+                onSending(false)
                 await count()
                 switch outcome {
                 case .empty:
@@ -195,6 +223,12 @@ final class Sync {
                 case .needsLogin(let why):
                     forget(api, why)
                 case .later(let why, let asked):
+                    if isWanted {
+                        // The network came back, or somebody pressed, while this try was failing. What was wrong
+                        // with it is not said about the next.
+                        pause = 5
+                        continue
+                    }
                     message = why
                     let seconds = max(pause, asked)
                     let rest = Task { _ = try? await Task.sleep(for: .seconds(seconds)) }

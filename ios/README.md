@@ -24,7 +24,8 @@ RoomPlan fungerar inte i simulatorn.
 
 1. **Starta skanning**, gå långsamt längs väggarna och få med dörrar och fönster. Första gången frågar
    telefonen om platsen, för att föreslå bostadens adress. Säger man nej skriver man adressen själv.
-2. Tryck **Klar**. Arket kommer upp med planen och adressen. Tryck på adressen för att ändra den.
+2. Tryck **Klar**. Skanningen sparas i telefonen, och arket kommer upp med planen och adressen. Tryck på
+   adressen för att ändra den. Vill man skicka senare ligger skanningen kvar under fliken **Skanningar**.
 3. **Skicka till kontoret**. Första gången loggar man in med samma e-post och lösenord som på webben,
    eller med koden som finns under **Skannare → Koppla telefon**. Sedan är telefonen inloggad.
 4. Alternativ: **⋯ → Dela som fil** → AirDrop till datorn, och **Skannare → Importera skanning**.
@@ -83,7 +84,7 @@ swiftc -swift-version 6 ios/Ritby.swiftpm/ScanPlan.swift ios/Ritby.swiftpm/MeshS
 swiftc -swift-version 6 ios/Ritby.swiftpm/{ScanPlan,HomeModel,AddressParts}.swift ios/HomeModelCheck/main.swift -o /tmp/home-check && /tmp/home-check
 ```
 
-- `Outbox.swift` och `Sync.swift` sparar skanningen i telefonen innan den skickas och håller appen i takt
+- `Outbox.swift` och `Sync.swift` sparar skanningen i telefonen så fort den är klar och håller appen i takt
   med webben. De provas mot en låtsaswebb, utan nät och utan telefon:
 
 ```bash

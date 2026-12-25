@@ -18,6 +18,9 @@ nonisolated final class Web: URLProtocol, @unchecked Sendable {
         var status = 200
         var json = "{}"
         var headers: [String: String] = [:]
+        /// The call went out, and this came instead of an answer.
+        var lost: URLError.Code?
+        var isNever = false
         static func no(_ status: Int, _ code: String, _ headers: [String: String] = [:]) -> Answer {
             Answer(status: status, json: #"{"code":"\#(code)","message":"\#(code)"}"#, headers: headers)
         }
@@ -45,8 +48,10 @@ nonisolated final class Web: URLProtocol, @unchecked Sendable {
         let path = request.url!.path + (request.url!.query.map { "?\($0)" } ?? "")
         let call = Call(method: request.httpMethod ?? "", path: path, body: body, token: request.value(forHTTPHeaderField: "Authorization"))
         Self.lock.withLock { Self.stored.append(call) }
-        guard let answer = Self.answer(call) else {
-            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+        let answer = Self.answer(call)
+        if answer?.isNever == true { return }
+        guard let answer, answer.lost == nil else {
+            client?.urlProtocol(self, didFailWithError: URLError(answer?.lost ?? .notConnectedToInternet))
             return
         }
         let response = HTTPURLResponse(url: request.url!, statusCode: answer.status, httpVersion: nil, headerFields: answer.headers)!
@@ -73,6 +78,7 @@ let whole: @Sendable (Web.Call) -> Web.Answer? = { call in
     case ("PUT", "/api/app/v1/devices/this"): .init(json: #"{"phone":\#(phone),"token":null}"#)
     case ("GET", "/api/app/v1/me"): .init(json: ##"{"office":{"name":"Testkontoret","accent":"#000","logo":{"onLight":"","onDark":""}},"limits":{"scanBytes":4000000}}"##)
     case ("GET", _) where call.path.hasPrefix("/api/app/v1/scans?"): .init(json: #"{"scans":[\#(scanJSON(1, "Ekvägen 12"))],"total":1,"next":null}"#, headers: ["ETag": "\"1\""])
+    case ("DELETE", "/api/app/v1/scans/1"): .init()
     case ("PUT", _) where call.path.hasPrefix("/api/app/v1/scans/"): .init(status: 201, json: #"{"scan":\#(scanJSON(1, "Ekvägen 12")),"created":true}"#)
     default: html
     }
@@ -91,18 +97,53 @@ let scan = try ScanPlan(
     doors: [], windows: [], openings: [], rooms: [], objects: []
 ).jsonData()
 
-struct Phone {
-    let folder = URL.temporaryDirectory.appending(path: "sync-check-\(UUID())")
-    let kept = UserDefaults(suiteName: "sync-check-\(UUID())")!
-    let keychain = Keychain(service: "sync-check-\(UUID())")
+/// The phone's settings, without leaving a file for each run on the Mac.
+nonisolated final class Settings: UserDefaults, @unchecked Sendable {
+    private var values: [String: Any] = [:]
+    override func object(forKey key: String) -> Any? { values[key] }
+    override func string(forKey key: String) -> String? { values[key] as? String }
+    override func bool(forKey key: String) -> Bool { values[key] as? Bool ?? false }
+    override func set(_ value: Any?, forKey key: String) { values[key] = value }
+    override func set(_ value: Bool, forKey key: String) { values[key] = value }
+    override func removeObject(forKey key: String) { values[key] = nil }
+}
 
-    init(address: String = "https://\(UUID().uuidString.lowercased()).ritby.test") { kept.set(address, forKey: "webAppAddress") }
+struct Phone {
+    static var all: [Phone] = []
+    let id = "sync-check-\(UUID())"
+    let folder: URL
+    let kept = Settings()
+    let keychain: Keychain
+
+    init(address: String = "https://\(UUID().uuidString.lowercased()).ritby.test") {
+        folder = URL.temporaryDirectory.appending(path: id)
+        keychain = Keychain(service: id)
+        kept.set(address, forKey: "webAppAddress")
+        Self.all.append(self)
+    }
+
+    /// Leaves nothing behind on the Mac it runs on.
+    func clear() {
+        for key in ["login", "installation"] { keychain.save(String?.none, key) }
+        try? FileManager.default.removeItem(at: folder)
+    }
 
     /// The app as it is when it is opened.
     func open() -> Sync {
-        Sync(outbox: Outbox(folder: folder), about: AboutPhone(name: "iPhone", model: "", systemVersion: "", appVersion: "1.1"), kept: kept, keychain: keychain)
+        Sync(outbox: Outbox(folder: folder), about: AboutPhone(name: "iPhone", model: "", systemVersion: "", appVersion: "1.1"), kept: kept, keychain: keychain, hasOwnServer: true)
     }
     var files: Int { (try? FileManager.default.contentsOfDirectory(atPath: folder.path).count) ?? 0 }
+}
+
+extension Sync {
+    /// Finished, and sent at once.
+    func add(scan: Data, roomPlan: Data?, name: String?) async throws -> String {
+        let file = try await keep(scan: scan, roomPlan: roomPlan, name: name)
+        try await send(file)
+        return file
+    }
+    var pending: Set<String> { Set(queue.filter { !$0.isKept && $0.refusal == nil }.map(\.file)) }
+    func refusal(of file: String) -> String? { queue.first { $0.file == file }?.refusal }
 }
 
 func until(_ what: String, line: Int = #line, _ done: () -> Bool) async {
@@ -206,6 +247,167 @@ do {
     check(sync.queue.isEmpty && phone.files == 0, "until it is thrown away")
 }
 
+// A finished scan is on the phone before anybody has pressed anything, and is not sent until somebody does.
+do {
+    Web.answer = whole
+    let phone = Phone()
+    let sync = phone.open()
+    try await sync.signIn(email: "a@b.se", password: "x")
+    Web.forgetCalls()
+    let file = try await sync.keep(scan: scan, roomPlan: Data(#"{"rum":[1.1]}"#.utf8), name: nil)
+    try await sync.name(file, #"Ekvägen "scan":12"#)
+    sync.sendNow()
+    await until("it has looked") { sync.inStep != nil && Web.calls.contains { $0.path.hasSuffix("/devices/this") } }
+    try await Task.sleep(for: .milliseconds(100))
+    check(!Web.calls.contains { $0.method == "PUT" && $0.path.contains("/scans/") } && sync.waiting == 0, "nothing goes by itself")
+
+    let opened = phone.open()
+    opened.sendNow()
+    await until("it is there when the app has been closed") { opened.queue.first?.isKept == true }
+    check(opened.queue.first?.name == #"Ekvägen "scan":12"#, "with its address")
+    try await opened.name(file, "Ekvägen 14 B")
+    try await opened.send(file)
+    await until("then it goes") { phone.files == 0 && opened.queue.isEmpty }
+    let put = Web.calls.filter { $0.method == "PUT" && $0.path.contains("/scans/") }
+    check(put.count == 1, "once")
+    let sent = String(decoding: put[0].body, as: UTF8.self)
+    check(sent == #"{"name":"Ekvägen 14 B","scan":"# + String(decoding: scan, as: UTF8.self) + #","roomPlan":{"rum":[1.1]}}"#, "with the last address, and the scan untouched")
+}
+
+// Pressed while nobody is signed in: it is as safe as any other, and goes when somebody has signed in.
+do {
+    Web.answer = whole
+    let phone = Phone()
+    let sync = phone.open()
+    let file = try await sync.add(scan: scan, roomPlan: nil, name: "Ekvägen 12")
+    check(sync.pending == [file] && phone.files == 1, "it waits")
+    try await sync.signIn(email: "a@b.se", password: "x")
+    await until("it goes by itself") { sync.queue.isEmpty }
+}
+
+// The server falls over on one scan: the others go, and that one is tried again.
+do {
+    Web.answer = whole
+    let phone = Phone()
+    let sync = phone.open()
+    let first = try await sync.add(scan: scan, roomPlan: nil, name: "Svår")
+    let second = try await sync.add(scan: scan, roomPlan: nil, name: "Lätt")
+    Web.answer = { call in String(decoding: call.body, as: UTF8.self).contains("Svår") ? .no(500, "server_error") : whole(call) }
+    try await sync.signIn(email: "a@b.se", password: "x")
+    await until("the other one goes") { sync.pending == [first] }
+    check(!sync.queue.contains { $0.file == second } && sync.message == "server_error", "and the first says why")
+    Web.answer = whole
+    sync.sendNow()
+    await until("it goes when the server can") { sync.queue.isEmpty }
+}
+
+// What was refused can be sent once more, and is on its way from the moment one presses.
+do {
+    Web.answer = { call in call.path.contains("/scans/") ? .no(400, "invalid_scan") : whole(call) }
+    let phone = Phone()
+    let sync = phone.open()
+    try await sync.signIn(email: "a@b.se", password: "x")
+    let file = try await sync.add(scan: scan, roomPlan: nil, name: "Ekvägen 12")
+    await until("it is refused") { sync.refusal(of: file) != nil }
+    Web.answer = whole
+    try await sync.send(file)
+    check(sync.pending == [file] || sync.queue.isEmpty, "it is never said to be sent before it is")
+    await until("it goes") { sync.queue.isEmpty }
+}
+
+// Thrown away while it is being sent: nothing is said to have gone wrong, and the next one goes.
+do {
+    Web.answer = whole
+    let phone = Phone()
+    let sync = phone.open()
+    try await sync.signIn(email: "a@b.se", password: "x")
+    Web.answer = { call in
+        if call.path.contains("/scans/") { Thread.sleep(forTimeInterval: 0.15) }
+        return whole(call)
+    }
+    Web.forgetCalls()
+    let first = try await sync.add(scan: scan, roomPlan: nil, name: nil)
+    await until("it is on its way") { Web.calls.contains { $0.method == "PUT" && $0.path.contains("/scans/") } }
+    await sync.discard(first)
+    _ = try await sync.add(scan: scan, roomPlan: nil, name: nil)
+    await until("both are gone") { sync.queue.isEmpty && phone.files == 0 }
+    check(Web.calls.filter { $0.method == "DELETE" && $0.path == "/api/app/v1/scans/1" }.count == 1, "the first one from the office as well")
+    check(sync.message == nil, "and all is well, got \(sync.message ?? "")")
+}
+
+// What was said about one scan is not said about the next, and not when nothing waits.
+do {
+    Web.answer = whole
+    let phone = Phone()
+    let sync = phone.open()
+    try await sync.signIn(email: "a@b.se", password: "x")
+    Web.answer = { _ in nil }
+    let first = try await sync.add(scan: scan, roomPlan: nil, name: nil)
+    await until("it says why") { sync.message != nil }
+    await sync.discard(first)
+    sync.sendNow()
+    await until("nothing waits, and nothing is said") { sync.message == nil }
+    let second = try await sync.add(scan: scan, roomPlan: nil, name: nil)
+    await until("it says why") { sync.message != nil }
+    Web.answer = whole
+    try await sync.send(second)
+    check(sync.message == nil, "pressed again it is on its way, not without a network")
+    await until("it goes") { sync.queue.isEmpty }
+}
+
+// The network comes back while a try without it is just failing: the next one is made at once.
+do {
+    Web.answer = whole
+    let phone = Phone()
+    let sync = phone.open()
+    try await sync.signIn(email: "a@b.se", password: "x")
+    await until("it is at rest") { sync.inStep != nil }
+    Web.forgetCalls()
+    Web.answer = { call in
+        if call.path.contains("/scans/") { Thread.sleep(forTimeInterval: 0.2) }
+        return nil
+    }
+    _ = try await sync.add(scan: scan, roomPlan: nil, name: nil)
+    await until("it tries") { Web.calls.contains { $0.path.contains("/scans/") } }
+    Web.answer = whole
+    sync.sendNow()
+    await until("it goes, well within the five seconds it would have rested") { sync.queue.isEmpty }
+}
+
+// A full phone: the address one already sees needs no writing, so a kept scan can always be sent. What RoomPlan has of
+// its own is left out before the scan is.
+do {
+    Web.answer = whole
+    let phone = Phone()
+    let sync = phone.open()
+    try await sync.signIn(email: "a@b.se", password: "x")
+    let file = try await sync.keep(scan: scan, roomPlan: nil, name: "Ekvägen 12", isPartial: true)
+    check(sync.queue.first?.isPartial == true && phone.open().queue.isEmpty, "what is missing from it is remembered")
+    let before = try FileManager.default.attributesOfItem(atPath: phone.folder.appending(path: "\(file).kept").path)[.systemFileNumber] as? Int
+    try await sync.name(file, "Ekvägen 12")
+    let after = try FileManager.default.attributesOfItem(atPath: phone.folder.appending(path: "\(file).kept").path)[.systemFileNumber] as? Int
+    check(before == after, "the same address is not written again")
+    let whole = try RitbyAPI.body(scan: scan, roomPlan: Data(#"{"x":{"y":1}}"#.utf8), name: #"A ","roomPlan": B"#)
+    check(try JSONSerialization.jsonObject(with: whole) is [String: Any], "a whole request")
+    let short = try JSONSerialization.jsonObject(with: RitbyAPI.body(withoutRoomPlan: whole)) as? [String: Any]
+    check(short?["roomPlan"] == nil && short?["scan"] is [String: Any] && short?["name"] as? String == #"A ","roomPlan": B"#, "and the scan alone, with its address")
+    try await sync.send(file)
+    await until("it goes") { sync.queue.isEmpty }
+}
+
+// The phone is asked for time while something is being sent, and gives it back.
+do {
+    Web.answer = whole
+    let phone = Phone()
+    let sync = phone.open()
+    var held: [Bool] = []
+    sync.onSending = { held.append($0) }
+    try await sync.signIn(email: "a@b.se", password: "x")
+    _ = try await sync.add(scan: scan, roomPlan: nil, name: nil)
+    await until("it is sent") { sync.queue.isEmpty && held.last == false }
+    check(held.contains(true), "time is asked for")
+}
+
 // Today's web, before the new one is out: signs in and sends as version 1.0 does.
 do {
     Web.answer = older
@@ -224,6 +426,112 @@ do {
     check(sync.waiting == 1, "and the scan is kept")
 }
 
+// The old way has no id for a scan, so what may have arrived is not sent again before a person has looked. Whatever
+// came instead of an answer, and also when the app has been closed since.
+for (what, instead) in [
+    ("the answer is lost", Web.Answer(lost: .networkConnectionLost)), ("no answer in time", .init(lost: .timedOut)),
+    ("the network says it was never there", .init(lost: .notConnectedToInternet)), ("the answer is cut short", .init(lost: .cannotParseResponse)),
+    ("the function is ended", .init(status: 504, json: "FUNCTION_INVOCATION_TIMEOUT")), ("somebody else answers", .init(json: "<html>")),
+] {
+    Web.answer = older
+    let phone = Phone()
+    let sync = phone.open()
+    try await sync.signIn(email: "a@b.se", password: "x")
+    Web.answer = { call in call.path == "/api/blank-floorplan" ? instead : older(call) }
+    Web.forgetCalls()
+    let file = try await sync.add(scan: scan, roomPlan: nil, name: "Ekvägen 12")
+    await until("it asks one to look: \(what)") { sync.refusal(of: file) != nil }
+    let opened = phone.open()
+    for one in [sync, opened] { one.sendNow() }
+    try await Task.sleep(for: .milliseconds(150))
+    check(Web.calls.filter { $0.path == "/api/blank-floorplan" }.count == 1, "once and no more: \(what)")
+    check(!Web.calls.contains { $0.method == "PUT" && $0.path.contains("/scans/") }, "and the whole scan only that way")
+    check(opened.refusal(of: file)?.contains("Skannare") == true && opened.queue.first?.isKept == true, "still said when the app is opened again: \(what)")
+    Web.answer = older
+    try await opened.name(file, "Ekvägen 14")
+    try await opened.send(file)
+    await until("unless one says so") { opened.queue.isEmpty && phone.files == 0 }
+    check(String(decoding: Web.calls.last { $0.path == "/api/blank-floorplan" }!.body, as: UTF8.self).contains("Ekvägen 14"), "with the address one gave it")
+}
+
+// The app is ended while today's web is still at work.
+do {
+    Web.answer = older
+    let phone = Phone()
+    let sync = phone.open()
+    try await sync.signIn(email: "a@b.se", password: "x")
+    Web.answer = { call in call.path == "/api/blank-floorplan" ? .init(isNever: true) : older(call) }
+    Web.forgetCalls()
+    let file = try await sync.add(scan: scan, roomPlan: nil, name: nil)
+    await until("it is asked") { Web.calls.contains { $0.path == "/api/blank-floorplan" } }
+    check(sync.pending == [file], "it is on its way for as long as it is")
+    let opened = phone.open()
+    Web.answer = older
+    opened.sendNow()
+    await until("it is there afterwards") { opened.refusal(of: file) != nil }
+    try await Task.sleep(for: .milliseconds(150))
+    check(Web.calls.filter { $0.path == "/api/blank-floorplan" }.count == 1, "and is not sent again by itself")
+}
+
+// A clear no from today's web, or none at all, is no plan there. Then it is tried again without asking anybody.
+for no in [Web.Answer(status: 500, json: #"{"message":"Kunde inte skapa planritningen."}"#), .init(lost: .cannotConnectToHost)] {
+    Web.answer = older
+    let phone = Phone()
+    let sync = phone.open()
+    try await sync.signIn(email: "a@b.se", password: "x")
+    Web.answer = { call in call.path == "/api/blank-floorplan" ? no : older(call) }
+    let file = try await sync.add(scan: scan, roomPlan: nil, name: nil)
+    await until("it says why") { sync.message != nil }
+    check(sync.pending == [file], "it waits")
+    Web.answer = older
+    sync.sendNow()
+    await until("and goes") { sync.queue.isEmpty }
+}
+
+// Thrown away while today's web is asked who it is: a file that is gone is never sent as an empty plan.
+do {
+    Web.answer = older
+    let phone = Phone()
+    let sync = phone.open()
+    try await sync.signIn(email: "a@b.se", password: "x")
+    await sync.refresh()
+    Web.answer = { call in
+        if call.path == "/api/app/v1/me" { Thread.sleep(forTimeInterval: 0.2) }
+        return older(call)
+    }
+    Web.forgetCalls()
+    let file = try await sync.add(scan: scan, roomPlan: nil, name: nil)
+    await until("it is asked") { Web.calls.contains { $0.path == "/api/app/v1/me" } }
+    await sync.discard(file)
+    try await Task.sleep(for: .milliseconds(400))
+    check(!Web.calls.contains { $0.path == "/api/blank-floorplan" }, "nothing is sent")
+}
+
+// A web that is gone for a moment signs nobody out.
+do {
+    Web.answer = older
+    let phone = Phone()
+    let sync = phone.open()
+    try await sync.signIn(email: "a@b.se", password: "x")
+    Web.answer = { _ in html }
+    let file = try await sync.add(scan: scan, roomPlan: nil, name: nil)
+    await until("it has tried") { sync.message != nil || sync.refusal(of: file) != nil || sync.login == nil }
+    check(sync.login != nil && sync.queue.count == 1, "still signed in, and the scan is there")
+}
+
+// The new web has been taken back: the phone's own login means nothing to the one before. One signs in, and it goes.
+do {
+    Web.answer = whole
+    let phone = Phone()
+    let sync = phone.open()
+    try await sync.signIn(email: "a@b.se", password: "x")
+    Web.answer = older
+    _ = try await sync.add(scan: scan, roomPlan: nil, name: nil)
+    await until("it asks one to sign in") { sync.login == nil && sync.message != nil }
+    try await sync.signIn(email: "a@b.se", password: "x")
+    await until("and goes the old way") { sync.queue.isEmpty }
+}
+
 // Whoever is signed in in version 1.0 still is after the update.
 do {
     Web.answer = older
@@ -234,6 +542,13 @@ do {
     check(sync.login?.server == sync.server && sync.email == "a@b.se", "no signing in again")
     await sync.signOut()
     check(sync.login == nil && phone.open().login == nil, "and signed out is signed out")
+}
+
+// In version 1.0 everybody wrote the web's address. What was written wrong there cannot be seen in this one, so it does not count.
+do {
+    let phone = Phone(address: "https://planritning.versel.app")
+    let sync = Sync(outbox: Outbox(folder: phone.folder), about: AboutPhone(name: "", model: "", systemVersion: "", appVersion: ""), kept: phone.kept, keychain: phone.keychain, hasOwnServer: false)
+    check(sync.server == Sync.webApp, "one signs in to Ritby")
 }
 
 // A wrong password gets the server's own words.
@@ -259,5 +574,6 @@ for lost in [URLError(.notConnectedToInternet) as any Error, WebAppError.network
 }
 check(WebAppError.server("Fel lösenord.").words == "Fel lösenord.", "the web's own words are kept")
 
+Phone.all.forEach { $0.clear() }
 print("OK")
 exit(0)
