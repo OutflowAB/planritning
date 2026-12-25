@@ -10,13 +10,19 @@ These match `Ritby.swiftpm/PrivacyInfo.xcprivacy` and the policy at `/integritet
 |---|---|---|---|---|
 | Email Address | Contact Info → Email Address | Yes | No | App Functionality |
 | Other User Content | User Content → Other User Content | Yes | No | App Functionality |
+| Device ID | Identifiers → Device ID | Yes | No | App Functionality |
 
-Answer **No** to every other category (location, identifiers, usage data, diagnostics, purchases,
-contacts and so on). The app has no analytics or advertising code.
+Answer **No** to every other category (location, usage data, diagnostics, purchases, contacts and
+so on). The app has no analytics or advertising code.
 
 Notes for filling it in:
-- **Other User Content** is the room scan (walls, doors, windows, a coloured 3D model) sent to
-  the web service. Apple has no "scan" category; this is the closest fit.
+- **Other User Content** is the room scan (walls, doors, windows) and the address that will stand on
+  the plan, sent to the web service. Apple now has a category for scans, Surroundings → Environment
+  Scanning; see whether it fits better.
+- **Device ID** is an id that the app makes for itself, so that the office sees which phones are
+  connected and the same scan never becomes two plans.
+- **Location:** answer No. The app asks where the phone is while a scan is going on, and asks Apple's
+  maps for the address there. The location itself is not sent to us and not kept.
 - **Tracking:** answer No. Nothing is shared with data brokers or used for advertising.
 - The password is sent only to log in and is not a listed data type, so it isn't declared.
 - Supabase and OpenAI process data for you. Apple counts that as your own collection, which
@@ -42,7 +48,7 @@ remove that key and answer the question again.
 **Notes** (paste this):
 
 ```
-Ritby is a companion app for the Redraw web service, used by real-estate brokers at
+Ritby is a companion app for the Ritby web service, used by real-estate brokers at
 SkandiaMäklarna to turn a room scan into a floor plan. It scans a room with the iPhone's LiDAR
 sensor (Apple RoomPlan) and sends the result to the web service.
 
@@ -54,23 +60,28 @@ demo instance of the web service with no customer data.
 HOW TO TEST
 1. Open the app and tap "Starta skanning". A LiDAR-equipped device (iPhone 12 Pro or later Pro model) is required. On other devices the app shows a message that
    scanning is not supported.
-2. Walk slowly around a room, pointing the camera at walls, doors and windows, then tap "Klar".
-   The app shows the walls, doors, windows, rooms and area it found.
-3. Tap "Skicka till webbappen". Enter the web app address https://planritning.vercel.app, the demo
-   email and the demo password, then tap the send button.
-4. The plan appears under "Skannare" at https://planritning.vercel.app after logging in with the same
+2. The first time, the app asks for the location, to suggest the home's address. Both answers work.
+3. Walk slowly around a room, pointing the camera at walls, doors and windows, then tap "Klar".
+   The app shows the plan. Tap the address to change it.
+4. Tap "Skicka till kontoret". The first time, enter the demo email and the demo password, then tap
+   "Logga in och skicka".
+5. The plan appears under "Skannare" at https://planritning.vercel.app after logging in with the same
    account.
 
-If you don't have a LiDAR device, a screen recording of steps 1-4 is available at [video-länk]
+If you don't have a LiDAR device, a screen recording of steps 1-5 is available at [video-länk]
 (or attached).
 
 PERMISSIONS
-- Camera: used by RoomPlan to measure the room. The prompt explains this.
-- Local network: asked only if a local address is entered as the web app address. It is used for
-  testing and is not needed for the demo account.
+- Camera: used by RoomPlan to measure the room, and to read the QR code that signs a phone in without
+  a password ("Skanna koden i stället").
+- Location while using the app: only during a scan, to suggest the home's address. The location is not
+  sent to us. Without it the address is typed by hand.
+- Local network: only in our own development builds.
 
-The app sends nothing until the user taps the send button. There is no advertising, analytics
-or tracking.
+No scan leaves the phone until the user taps the send button. A phone that is signed in also tells its
+office its name, model, app and system version and how many scans are waiting, when it signs in, when
+the app is opened or gets its network back, and when it sends. There is no advertising, analytics or
+tracking.
 ```
 
 **Contact:** name, phone and email of someone at Outflow AB who can answer during review.
@@ -78,6 +89,6 @@ or tracking.
 ## 4. Before you submit
 
 - Make the demo account, and confirm it receives a scan end to end.
-- Record the screen-recording video (step 3 above matters most, since reviewers often have no
+- Record the screen-recording video (step 4 above matters most, since reviewers often have no
   LiDAR device). Host it unlisted or attach it in App Store Connect.
 - Check that the web app address works from a normal network and is HTTPS.

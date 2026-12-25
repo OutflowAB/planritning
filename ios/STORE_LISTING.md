@@ -10,26 +10,26 @@ English is optional. Limits are Apple's.
 **Undertitel** (max 30): `Skanna rum till planritning`
 
 **Kampanjtext** (max 170, kan ändras utan ny granskning):
-`Skanna ett rum med iPhonens LiDAR och skicka det direkt till din planritningstjänst.`
+`Skanna en bostad med iPhonens LiDAR. Planen ligger på kontorets datorer när du är tillbaka.`
 
 **Beskrivning** (max 4000):
 
 ```
-Ritby mäter upp rum med iPhonens LiDAR-sensor och skickar skanningen direkt till webbtjänsten Redraw, där den blir en planritning.
+Skanna en bostad med iPhonens LiDAR-sensor och få planen på ett ark med adressen på. Skicka den till kontoret, så ligger den på datorn.
 
 SÅ FUNGERAR DET
-1. Tryck på Starta skanning och gå långsamt runt i rummet. Rikta kameran mot väggar, dörrar och fönster.
-2. Tryck på Klar. Appen visar vad den hittade: väggar, dörrar, fönster, rum och yta.
-3. Skicka skanningen till webbtjänsten, eller dela den som en fil med AirDrop.
+1. Tryck på Starta skanning och gå långsamt längs väggarna. Få med dörrar och fönster.
+2. Tryck på Klar. Planen kommer upp på sitt ark, med ett förslag på adressen.
+3. Skicka den till kontoret. Är nätet borta sparas den i telefonen och skickas senare.
 
-I webbtjänsten kan du rita om, komplettera och hantera planritningen.
+I Ritby på webben gör du klart planritningen i kontorets egen stil.
 
 DET HÄR BEHÖVER DU
 • En iPhone med LiDAR-sensor (iPhone 12 Pro eller senare Pro-modell).
-• Inloggningsuppgifter till webbtjänsten Redraw, som du får av din arbetsgivare. Det går inte att skapa konto i appen.
+• Samma inloggning som på webben. Den får du av ditt kontor.
 
 INTEGRITET
-Skanningen skickas bara när du trycker på knappen. Appen använder inga reklam- eller spårningstjänster.
+Skanningen skickas bara när du trycker på knappen. Platsen används bara medan du skannar, för att föreslå adressen. Appen har varken reklam eller spårning.
 ```
 
 **Nyckelord** (max 100 tecken, kommaseparerade, utan mellanslag): 
@@ -41,7 +41,7 @@ Skanningen skickas bara när du trycker på knappen. Appen använder inga reklam
 
 **Integritetspolicy-URL:** `https://planritning.vercel.app/integritet`
 
-**Vad är nytt** (första versionen): `Första versionen.`
+**Vad är nytt** (1.1): `Ny design. Adressen kommer med på planen, skanningar sparas i telefonen när nätet är borta, och du ser allt kontoret har skannat.`
 
 **Åldersgräns:** 4+ (inget känsligt innehåll).
 
@@ -51,40 +51,41 @@ Skanningen skickas bara när du trycker på knappen. Appen använder inga reklam
 
 **Name:** `Ritby`
 **Subtitle:** `Scan rooms into floor plans`
-**Promotional text:** `Scan a room with your iPhone's LiDAR and send it straight to your floor plan service.`
+**Promotional text:** `Scan a home with your iPhone's LiDAR. The plan is on the office's computers when you are back.`
 
 **Description:**
 
 ```
-Ritby measures rooms with the iPhone's LiDAR sensor and sends the scan straight to the Redraw web service, where it becomes a floor plan.
+Scan a home with the iPhone's LiDAR sensor and get the plan on a sheet with the address on it. Send it to the office, and it is there on the computer.
 
 HOW IT WORKS
-1. Tap Start scanning and walk slowly around the room. Point the camera at walls, doors and windows.
-2. Tap Done. The app shows what it found: walls, doors, windows, rooms and area.
-3. Send the scan to the web service, or share it as a file with AirDrop.
+1. Tap Starta skanning and walk slowly along the walls. Include doors and windows.
+2. Tap Klar. The plan comes up on its sheet, with a suggested address.
+3. Send it to the office. Without a network it is kept on the phone and sent later.
 
-In the web service you can redraw, complete and manage the floor plan.
+In Ritby on the web you finish the floor plan in the office's own style.
 
 WHAT YOU NEED
 • An iPhone with a LiDAR sensor (iPhone 12 Pro or later Pro models).
-• A login for the Redraw web service, provided by your employer. Accounts cannot be created in the app.
+• The same login as on the web, provided by your office. The app itself is in Swedish.
 
 PRIVACY
-The scan is only sent when you tap the button. The app uses no advertising or tracking services.
+The scan is only sent when you tap the button. The location is only used while you scan, to suggest the address. The app has no advertising and no tracking.
 ```
 
 **Keywords:** `floor plan,scanner,lidar,real estate,broker,room scan,3d,measure,roomplan,property`
 
 ## Screenshots (6.9")
 
-Take 3–5 on a real LiDAR iPhone, in this order: start screen, scanning a room, result summary,
-send screen, the plan in the web app. No real customer addresses or names visible.
+Take 3–5 on a real LiDAR iPhone, in this order: start screen, scanning a room, the finished sheet,
+the list of scans, the plan in the web app. No real customer addresses or names visible.
 
 ## Before you submit, check
 
 - The device list above matches `RoomCaptureSession.isSupported` on the phones you tested.
 - The name "Ritby" must be free in the App Store. App Store Connect tells you when you create the
   app. If it is taken, use a variant such as "Ritby Skanner" and rename it in the same places.
-- "Redraw" is the web service's name, shown in the description. Confirm that is what you want
-  public, and that SkandiaMäklarna agrees to being named if the text ever mentions them.
+- The listing in the store still says "Redraw". The web service is called Ritby too.
+- The languages in the store come from the app. With `CFBundleLocalizations` in `Info.plist` it says Swedish.
+- SkandiaMäklarna must agree to being named if the text ever mentions them.
 - The listing must not mention features the app lacks.

@@ -1,8 +1,8 @@
 # Ritby (iOS)
 
-Minimal RoomPlan-app: skanna ett rum med en LiDAR-iPhone och skicka det direkt till webbappen
-(under **Skannare**), eller dela det som en fil med AirDrop och importera det under
-**Skannare → Importera skanning**.
+Skanna en bostad med en LiDAR-iPhone, se planen på sitt ark och skicka den till kontoret. Den ligger
+sedan under **Skannare** på webben. Går den inte att skicka just då sparas den i telefonen och går
+iväg av sig själv.
 
 ## Första gången
 
@@ -22,17 +22,14 @@ RoomPlan fungerar inte i simulatorn.
 
 ## Skanna och skicka
 
-1. **Starta skanning**, gå långsamt runt rummet och rikta kameran mot väggar, dörrar och fönster.
-2. Tryck **Klar**. Appen visar vad den hittade (väggar, dörrar, fönster, rum, yta).
-3. **Skicka till webbappen**: fyll i webbappens adress, din e-post och ditt lösenord (samma som på
-   webben) och tryck på knappen. Planen hamnar under **Skannare** i webbappen (adressen att fylla i
-   står också där). Adress och e-post kommer ihåg; lösenordet behövs bara första gången
-   (inloggningen sparas i en vecka), eller när den löpt ut.
-   - Adressen utan `http://` tolkas som `https://`.
-4. Alternativ: **Dela som fil** → AirDrop till datorn. Filerna som skickas:
-   - `skanning-….json` — importera den i webbappen, tillsammans med `skanning-…-3d.bin`
-     (markera båda i filväljaren) så får planen 3D-skanningen, i verkliga färger.
-   - `skanning-…-roomplan.json` — RoomPlans egna rådata, för att kontrollera konverteringen mot
+1. **Starta skanning**, gå långsamt längs väggarna och få med dörrar och fönster. Första gången frågar
+   telefonen om platsen, för att föreslå bostadens adress. Säger man nej skriver man adressen själv.
+2. Tryck **Klar**. Arket kommer upp med planen och adressen. Tryck på adressen för att ändra den.
+3. **Skicka till kontoret**. Första gången loggar man in med samma e-post och lösenord som på webben,
+   eller med koden som finns under **Skannare → Koppla telefon**. Sedan är telefonen inloggad.
+4. Alternativ: **⋯ → Dela som fil** → AirDrop till datorn, och **Skannare → Importera skanning**.
+   - `skanning-….json` är filen att importera.
+   - `skanning-…-roomplan.json` är RoomPlans egna rådata, för att kontrollera konverteringen mot
      riktiga skanningar.
 
 ### Testa mot en server på ditt eget nätverk
@@ -40,7 +37,8 @@ RoomPlan fungerar inte i simulatorn.
 Webbappen körs lokalt med `npm run dev` och nås från telefonen på samma Wi-Fi:
 
 1. Ta reda på datorns adress (Systeminställningar → Wi-Fi → Detaljer, t.ex. `192.168.1.20`).
-2. I appen: adress `http://192.168.1.20:3000`, och samma e-post och lösenord som i webbappen.
+2. I appen: **Logga in**, och skriv `http://192.168.1.20:3000` i fältet **Egen server**. Fältet finns bara
+   när man bygger själv, inte i App Store.
 3. Första gången frågar iPhonen om appen får nå enheter på lokala nätverket: tillåt.
 4. Blockerar datorns brandvägg anslutningen: tillåt inkommande för Node.
 5. Vill du öppna webbappen i telefonens Safari (`http://192.168.1.20:3000`) fungerar det när
@@ -76,6 +74,22 @@ servern nåbar ej, ogiltig skanning). Tre planer skapas under Skannare (en med g
 
 ```bash
 swiftc -swift-version 6 ios/Ritby.swiftpm/ScanPlan.swift ios/Ritby.swiftpm/MeshSummary.swift ios/ScanPlanCheck/main.swift -o /tmp/scan-check && /tmp/scan-check
+```
+
+- `HomeModel.swift` gör skanningen till en ritning: väggar med hela hörn, hål för dörrar och öppningar,
+  och hela hemmet rätvinkligt mot sidan. `HomeDrawing.swift` ritar det, som modell eller som plan.
+
+```bash
+swiftc -swift-version 6 ios/Ritby.swiftpm/{ScanPlan,HomeModel,AddressParts}.swift ios/HomeModelCheck/main.swift -o /tmp/home-check && /tmp/home-check
+```
+
+- `Outbox.swift` och `Sync.swift` sparar skanningen i telefonen innan den skickas och håller appen i takt
+  med webben. De provas mot en låtsaswebb, utan nät och utan telefon:
+
+```bash
+swiftc -swift-version 6 -default-isolation MainActor \
+  ios/Ritby.swiftpm/{ScanPlan,WebAppClient,RitbyAPI,Outbox,Sync,Keychain,PairingLink,HomeModel}.swift \
+  ios/SyncCheck/main.swift -o /tmp/sync-check && /tmp/sync-check
 ```
 
 Formatet beskrivs i `lib/floorplan/scan-import.ts`.
