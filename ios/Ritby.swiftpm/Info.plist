@@ -5,6 +5,15 @@
 	<!-- Only standard HTTPS: exempt from export-compliance paperwork, so App Store Connect stops asking. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<!-- The app speaks Swedish. Without this iOS puts its own words in English among ours, "Cancel" and "Delete",
+	     and the App Store says that the app is in English. -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>sv</string>
+	</array>
+	<!-- Asked for the first time a scan is started. The address can always be written by hand. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Platsen används bara medan du skannar, för att fylla i bostadens adress på planritningen.</string>
 	<!-- RoomPlan needs ARKit; the App Store hides the app from iPhones without it. -->
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
