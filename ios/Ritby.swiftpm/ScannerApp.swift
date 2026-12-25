@@ -1,14 +1,23 @@
 import SwiftUI
+import UIKit
 
 @main
 struct ScannerApp: App {
-    /// The icon's bronze (#8b7355), the same accent as the web app.
-    private let accent = Color(red: 0x8B / 255, green: 0x73 / 255, blue: 0x55 / 255)
+    @State private var sync = Sync(outbox: Outbox(), about: .thisOne)
+
+    init() {
+        // The large titles are light, like the headings on the other pages. The bar itself is left as the system
+        // has it, or it would lose its glass.
+        UINavigationBar.appearance().largeTitleTextAttributes = [
+            .font: UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: .systemFont(ofSize: 36, weight: .light)),
+            .foregroundColor: UIColor(Color.ritbyInk),
+        ]
+    }
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .tint(accent)
+            ContentView(sync: sync)
+                .modifier(KeepsInSync(sync: sync))
         }
     }
 }

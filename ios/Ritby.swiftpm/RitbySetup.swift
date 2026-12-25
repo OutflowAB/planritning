@@ -1,0 +1,48 @@
+import Network
+import SwiftUI
+import UIKit
+
+extension AboutPhone {
+    /// Since iOS 16 the name is just "iPhone". The office names the phone when it is connected.
+    static var thisOne: AboutPhone {
+        AboutPhone(
+            name: UIDevice.current.name,
+            model: modelName ?? UIDevice.current.model,
+            systemVersion: UIDevice.current.systemVersion,
+            appVersion: appVersion
+        )
+    }
+
+    static var appVersion: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+
+    /// The phones that have LiDAR, as people call them. A later one is just "iPhone" until it is written here.
+    private static var modelName: String? {
+        var system = utsname()
+        uname(&system)
+        let machine = withUnsafeBytes(of: &system.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        return [
+            "iPhone13,3": "iPhone 12 Pro", "iPhone13,4": "iPhone 12 Pro Max",
+            "iPhone14,2": "iPhone 13 Pro", "iPhone14,3": "iPhone 13 Pro Max",
+            "iPhone15,2": "iPhone 14 Pro", "iPhone15,3": "iPhone 14 Pro Max",
+            "iPhone16,1": "iPhone 15 Pro", "iPhone16,2": "iPhone 15 Pro Max",
+            "iPhone17,1": "iPhone 16 Pro", "iPhone17,2": "iPhone 16 Pro Max",
+            "iPhone18,1": "iPhone 17 Pro", "iPhone18,2": "iPhone 17 Pro Max",
+        ][machine]
+    }
+}
+
+/// Around the app's first view: sends when the app comes to the front and when the network is back.
+struct KeepsInSync: ViewModifier {
+    let sync: Sync
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { sync.sendNow() }
+            }
+            .task {
+                for await path in NWPathMonitor() where path.status == .satisfied { sync.sendNow() }
+            }
+    }
+}
