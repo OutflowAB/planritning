@@ -2,16 +2,19 @@ import SwiftUI
 
 /// Whose phone it is.
 struct AccountView: View {
-    let sync: Sync
+    let workspace: Workspace
     let onSignIn: () -> Void
+    let onOpenWeb: (WebPlace) -> Void
     @State private var asksToSignOut = false
+
+    private var sync: Sync { workspace.sync }
 
     var body: some View {
         NavigationStack {
             List {
                 if sync.login == nil {
                     Section {
-                        Text(sync.message ?? "Logga in med samma e-post och lösenord som på webben, så kommer det du skannar till kontoret.")
+                        Text(sync.message ?? "Logga in med samma e-post och lösenord som på webben, så finns allt på båda ställena.")
                             .foregroundStyle(Color.ritbySoft)
                         Button("Logga in", action: onSignIn)
                     }
@@ -25,12 +28,30 @@ struct AccountView: View {
                             }
                         }
                         .padding(.vertical, 6)
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                         .accessibilityElement(children: .combine)
-                        LabeledContent("Senast synkad", value: sync.inStep.map { When.words(for: $0) } ?? "inte än")
-                        if sync.waiting > 0 { LabeledContent("Väntar på att skickas", value: "\(sync.waiting)") }
+                        LabeledContent(inStep) { if sync.waiting == 0, let time = sync.inStep { Text(When.words(for: time)) } }
+                        // A web that does not count, or does not tell, has no row here.
+                        if let left = workspace.library.creditsLeft { LabeledContent("Krediter kvar", value: left.formatted()) }
+                    }
+                    if workspace.access.hasPages {
+                        Section {
+                            ForEach([WebPlace.template, .office, .phones]) { place in
+                                Button { onOpenWeb(place) } label: {
+                                    HStack {
+                                        Text(place.title)
+                                        Spacer()
+                                        Image(systemName: "chevron.right")
+                                            .font(.footnote.weight(.semibold))
+                                            .foregroundStyle(Color.ritbySoft)
+                                            .accessibilityHidden(true)
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                            }
+                        }
                     }
                     Section {
-                        Link("Öppna Skannare på webben", destination: sync.scansPage)
                         Button("Logga ut") { asksToSignOut = true }
                     }
                 }
@@ -46,11 +67,20 @@ struct AccountView: View {
             .navigationTitle("Konto")
         }
         .tint(Color.ritbyInk)
+        .task(id: sync.login) { await workspace.library.refreshCredits() }
         .confirmationDialog("Vill du logga ut?", isPresented: $asksToSignOut, titleVisibility: .visible) {
             Button("Logga ut", role: .destructive) { Task { await sync.signOut() } }
             Button("Avbryt", role: .cancel) {}
         } message: {
-            if !sync.queue.isEmpty { Text("Det som inte är skickat ligger kvar i telefonen.") }
+            if !sync.queue.isEmpty { Text("Det som inte har hunnit synkas ligger kvar i telefonen.") }
+        }
+    }
+
+    private var inStep: String {
+        switch sync.waiting {
+        case 0: sync.inStep == nil ? "Inte synkat än" : "Allt är synkat"
+        case 1: "1 skanning är på väg"
+        default: "\(sync.waiting) skanningar är på väg"
         }
     }
 }

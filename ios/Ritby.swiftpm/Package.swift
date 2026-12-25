@@ -29,7 +29,7 @@ let package = Package(
                 .portrait
             ],
             capabilities: [
-                .camera(purposeString: "Kameran och LiDAR-sensorn används för att mäta upp rummen. Kameran kan också läsa koden som loggar in telefonen.")
+                .camera(purposeString: "Kameran och LiDAR-sensorn används för att mäta upp rummen. Kameran kan också fotografera en gammal planritning och läsa koden som loggar in telefonen.")
             ],
             additionalInfoPlistContentFilePath: "Info.plist"
         )

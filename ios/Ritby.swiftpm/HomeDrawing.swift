@@ -220,27 +220,59 @@ private struct Drawing: View, Animatable {
     }
 }
 
-/// The home on the first page. It turns slowly to and fro, and with a finger. Any home will do; this is the
-/// one on the web.
+/// The home on the first page. When the app is opened it lies there as a plan and gets up. Then it turns slowly to and fro, and
+/// with a finger, which it glides on from. Any home will do; this is the one on the web.
 struct ShownHome: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @Environment(\.scenePhase) private var scenePhase
-    @State private var turned = 0.0
-    @GestureState private var pulled = 0.0
+    @State private var lying = 1.0
     @State private var began = Date.now
+    /// Where the last finger left it, how fast, and when.
+    @State private var left = (turn: 0.0, speed: 0.0, at: Date.distantPast)
+    @GestureState private var pulled: Double?
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reducesMotion || scenePhase != .active)) { time in
+        TimelineView(.animation(minimumInterval: pulled == nil ? 1 / 60 : nil, paused: reducesMotion || scenePhase != .active)) { time in
             let aside = reducesMotion ? 0 : sin(time.date.timeIntervalSince(began) / 7) * 24
-            HomeDrawing(home: Self.home, turn: .degrees(45 + aside + turned + pulled))
+            HomeDrawing(home: Self.home, turn: .degrees(45 + aside + turned(at: time.date) + (pulled ?? 0)), lying: reducesMotion ? 0 : lying)
         }
+        // Flat it takes more room than when it stands.
+        .scaleEffect(1 - 0.3 * lying)
+        .background { shadow }
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 6)
-                .updating($pulled) { drag, pulled, _ in pulled = -drag.translation.width * 0.45 }
-                .onEnded { turned -= $0.translation.width * 0.45 }
+                .updating($pulled) { drag, pulled, _ in pulled = -drag.translation.width * Self.perPoint }
+                .onEnded { drag in
+                    let speed = min(max(-drag.velocity.width * Self.perPoint, -500), 500)
+                    left = (turned(at: .now) - drag.translation.width * Self.perPoint, speed, .now)
+                }
         )
+        .onAppear {
+            guard lying == 1, !reducesMotion else { return }
+            began = .now
+            withAnimation(.timingCurve(0.4, 0, 0.15, 1, duration: 1.1).delay(0.15)) { lying = 0 }
+        }
         .accessibilityHidden(true)
+    }
+
+    private static let perPoint = 0.45
+
+    /// It glides on for about a second after the finger has let go.
+    private func turned(at time: Date) -> Double {
+        let gone = max(0, time.timeIntervalSince(left.at))
+        return left.turn + left.speed * 0.32 * (1 - exp(-gone / 0.32))
+    }
+
+    /// What makes it stand on the table and not float over it.
+    private var shadow: some View {
+        EllipticalGradient(
+            stops: [.init(color: .black.opacity(0.62), location: 0), .init(color: .black.opacity(0.34), location: 0.55), .init(color: .clear, location: 1)],
+            startRadiusFraction: 0, endRadiusFraction: 0.5
+        )
+        .aspectRatio(1.75, contentMode: .fit)
+        .offset(y: 26)
+        .opacity(1 - lying)
     }
 
     private static let home: HomeModel = {

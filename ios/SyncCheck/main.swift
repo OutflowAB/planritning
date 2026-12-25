@@ -1,7 +1,7 @@
 import Foundation
 
 // Checks how the app sends and keeps in step, against a pretend web in this process: no network, no phone, no Xcode.
-//   swiftc -swift-version 6 -default-isolation MainActor ios/Ritby.swiftpm/{ScanPlan,WebAppClient,RitbyAPI,Outbox,Sync,Keychain,PairingLink,HomeModel}.swift \
+//   swiftc -swift-version 6 -default-isolation MainActor ios/Ritby.swiftpm/{ScanPlan,WebAppClient,RitbyAPI,OfficeAPI,Outbox,Sync,Keychain,PairingLink,HomeModel}.swift \
 //     ios/SyncCheck/main.swift -o /tmp/sync-check && /tmp/sync-check
 
 func check(_ condition: Bool, _ message: String, line: Int = #line) {
@@ -32,6 +32,12 @@ nonisolated final class Web: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var answer: @Sendable (Call) -> Answer? = { _ in nil }
     static var calls: [Call] { lock.withLock { stored } }
     static func forgetCalls() { lock.withLock { stored = [] } }
+    /// The address the web was last given for a plan. Read as values: the order of the keys is not the same every time.
+    static func address(given plan: Int) -> String? {
+        struct Given: Decodable { var ids: [Int], label: String }
+        guard let call = calls.last(where: { $0.path == "/api/image-label" }), let given = try? JSONDecoder().decode(Given.self, from: call.body) else { return nil }
+        return given.ids == [plan] ? given.label : nil
+    }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host?.hasSuffix("ritby.test") == true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -83,18 +89,29 @@ let whole: @Sendable (Web.Call) -> Web.Answer? = { call in
     default: html
     }
 }
+/// The scans that the web of today has, each with the widths of its doors in millimetres.
+nonisolated(unsafe) var there: [(id: Int, doors: [Int])] = []
 /// The web as it is today, before the new one is out.
 let older: @Sendable (Web.Call) -> Web.Answer? = { call in
     switch (call.method, call.path) {
-    case ("POST", "/api/auth/login"): .init(json: #"{"success":true,"role":"user"}"#)
-    case ("POST", "/api/blank-floorplan"): .init(json: #"{"image":{"id":7,"file_path":"generated/blank-7.png"}}"#)
-    default: html
+    case ("POST", "/api/auth/login"): return .init(json: #"{"success":true,"role":"user"}"#)
+    case ("POST", "/api/blank-floorplan"): return .init(json: #"{"image":{"id":7,"file_path":"generated/blank-7.png"}}"#)
+    case ("POST", "/api/image-label"): return .init(json: #"{"ids":[7],"label":""}"#)
+    case ("GET", _) where call.path.hasPrefix("/api/images?kind=scans"):
+        let rows = there.reversed().map { #"{"id":\#($0.id),"file_path":"generated/blank-\#($0.id).png","created_at":"2026-12-25T10:00:00Z"}"# }
+        return .init(json: #"{"items":[\#(rows.joined(separator: ","))]}"#)
+    case ("GET", _) where call.path.hasPrefix("/api/floorplan-document?imageId="):
+        guard let one = there.first(where: { call.path.contains("imageId=\($0.id)&") }) else { return html }
+        // 40 pixels to the metre on that sheet.
+        let doors = one.doors.map { #"{"id":"a","type":"door","x":1,"y":1,"width":\#(Double($0) / 1000 * 40)}"# }
+        return .init(json: #"{"document":{"version":1,"scale":{"pxPerMeter":40},"objects":[{"type":"wall","x2":3},\#(doors.joined(separator: ","))]},"sourceDocument":null,"updatedAt":""}"#)
+    default: return html
     }
 }
 
 let scan = try ScanPlan(
     walls: [.init(start: PlanPoint(x: 0, y: 0), end: PlanPoint(x: 5, y: 0), thickness: nil), .init(start: PlanPoint(x: 5, y: 0), end: PlanPoint(x: 5, y: 4), thickness: nil)],
-    doors: [], windows: [], openings: [], rooms: [], objects: []
+    doors: [.init(wall: 0, offset: 1, width: 0.812), .init(wall: 1, offset: 1, width: 0.905)], windows: [], openings: [], rooms: [], objects: []
 ).jsonData()
 
 /// The phone's settings, without leaving a file for each run on the Mac.
@@ -128,21 +145,21 @@ struct Phone {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    /// The app as it is when it is opened.
-    func open() -> Sync {
-        Sync(outbox: Outbox(folder: folder), about: AboutPhone(name: "iPhone", model: "", systemVersion: "", appVersion: "1.1"), kept: kept, keychain: keychain, hasOwnServer: true)
+    /// The app as it is when it is opened. The web of today gets a tenth of a second instead of its five minutes.
+    func open(patience: Double = 0.1) -> Sync {
+        Sync(outbox: Outbox(folder: folder, patience: patience), about: AboutPhone(name: "iPhone", model: "", systemVersion: "", appVersion: "1.1"), kept: kept, keychain: keychain, hasOwnServer: true)
     }
     var files: Int { (try? FileManager.default.contentsOfDirectory(atPath: folder.path).count) ?? 0 }
 }
 
 extension Sync {
-    /// Finished, and sent at once.
+    /// Finished, and saved at once.
     func add(scan: Data, roomPlan: Data?, name: String?) async throws -> String {
         let file = try await keep(scan: scan, roomPlan: roomPlan, name: name)
-        try await send(file)
+        try await save(file)
         return file
     }
-    var pending: Set<String> { Set(queue.filter { !$0.isKept && $0.refusal == nil }.map(\.file)) }
+    var pending: Set<String> { Set(queue.filter { $0.isSaved && $0.refusal == nil && !$0.asks }.map(\.file)) }
     func refusal(of file: String) -> String? { queue.first { $0.file == file }?.refusal }
 }
 
@@ -263,10 +280,10 @@ do {
 
     let opened = phone.open()
     opened.sendNow()
-    await until("it is there when the app has been closed") { opened.queue.first?.isKept == true }
+    await until("it is there when the app has been closed") { opened.unsaved.count == 1 }
     check(opened.queue.first?.name == #"Ekvägen "scan":12"#, "with its address")
     try await opened.name(file, "Ekvägen 14 B")
-    try await opened.send(file)
+    try await opened.save(file)
     await until("then it goes") { phone.files == 0 && opened.queue.isEmpty }
     let put = Web.calls.filter { $0.method == "PUT" && $0.path.contains("/scans/") }
     check(put.count == 1, "once")
@@ -310,7 +327,7 @@ do {
     let file = try await sync.add(scan: scan, roomPlan: nil, name: "Ekvägen 12")
     await until("it is refused") { sync.refusal(of: file) != nil }
     Web.answer = whole
-    try await sync.send(file)
+    try await sync.save(file)
     check(sync.pending == [file] || sync.queue.isEmpty, "it is never said to be sent before it is")
     await until("it goes") { sync.queue.isEmpty }
 }
@@ -350,7 +367,7 @@ do {
     let second = try await sync.add(scan: scan, roomPlan: nil, name: nil)
     await until("it says why") { sync.message != nil }
     Web.answer = whole
-    try await sync.send(second)
+    try await sync.save(second)
     check(sync.message == nil, "pressed again it is on its way, not without a network")
     await until("it goes") { sync.queue.isEmpty }
 }
@@ -391,7 +408,7 @@ do {
     check(try JSONSerialization.jsonObject(with: whole) is [String: Any], "a whole request")
     let short = try JSONSerialization.jsonObject(with: RitbyAPI.body(withoutRoomPlan: whole)) as? [String: Any]
     check(short?["roomPlan"] == nil && short?["scan"] is [String: Any] && short?["name"] as? String == #"A ","roomPlan": B"#, "and the scan alone, with its address")
-    try await sync.send(file)
+    try await sync.save(file)
     await until("it goes") { sync.queue.isEmpty }
 }
 
@@ -419,6 +436,8 @@ do {
     let file = try await sync.add(scan: scan, roomPlan: nil, name: "Ekvägen 12")
     await until("the scan is sent") { !sync.pending.contains(file) }
     check(Web.calls.filter { $0.path == "/api/blank-floorplan" }.count == 1, "once, the old way")
+    check(Web.address(given: 7) == "Ekvägen 12", "and the address after it")
+    check(sync.arrived[7]?.file == file, "the phone knows which plan it has become")
     await until("it knows that there is no list") { sync.hasNoList }
     Web.answer = { call in call.path == "/api/blank-floorplan" ? .init(status: 401, json: #"{"message":"Du är inte inloggad."}"#) : html }
     _ = try await sync.add(scan: scan, roomPlan: nil, name: nil)
@@ -426,51 +445,113 @@ do {
     check(sync.waiting == 1, "and the scan is kept")
 }
 
-// The old way has no id for a scan, so what may have arrived is not sent again before a person has looked. Whatever
-// came instead of an answer, and also when the app has been closed since.
+// The old way has no id for a scan. When the answer is lost it is looked for, and it is sent again only when it is not there:
+// always one plan, and nobody is asked. Whatever came instead of an answer, and also when the app has been closed since.
 for (what, instead) in [
     ("the answer is lost", Web.Answer(lost: .networkConnectionLost)), ("no answer in time", .init(lost: .timedOut)),
     ("the network says it was never there", .init(lost: .notConnectedToInternet)), ("the answer is cut short", .init(lost: .cannotParseResponse)),
     ("the function is ended", .init(status: 504, json: "FUNCTION_INVOCATION_TIMEOUT")), ("somebody else answers", .init(json: "<html>")),
 ] {
-    Web.answer = older
-    let phone = Phone()
-    let sync = phone.open()
-    try await sync.signIn(email: "a@b.se", password: "x")
-    Web.answer = { call in call.path == "/api/blank-floorplan" ? instead : older(call) }
-    Web.forgetCalls()
-    let file = try await sync.add(scan: scan, roomPlan: nil, name: "Ekvägen 12")
-    await until("it asks one to look: \(what)") { sync.refusal(of: file) != nil }
-    let opened = phone.open()
-    for one in [sync, opened] { one.sendNow() }
-    try await Task.sleep(for: .milliseconds(150))
-    check(Web.calls.filter { $0.path == "/api/blank-floorplan" }.count == 1, "once and no more: \(what)")
-    check(!Web.calls.contains { $0.method == "PUT" && $0.path.contains("/scans/") }, "and the whole scan only that way")
-    check(opened.refusal(of: file)?.contains("Skannare") == true && opened.queue.first?.isKept == true, "still said when the app is opened again: \(what)")
-    Web.answer = older
-    try await opened.name(file, "Ekvägen 14")
-    try await opened.send(file)
-    await until("unless one says so") { opened.queue.isEmpty && phone.files == 0 }
-    check(String(decoding: Web.calls.last { $0.path == "/api/blank-floorplan" }!.body, as: UTF8.self).contains("Ekvägen 14"), "with the address one gave it")
+    for hasArrived in [true, false] {
+        there = [(3, [812, 905]), (4, [700])]
+        Web.answer = older
+        let phone = Phone()
+        let sync = phone.open()
+        try await sync.signIn(email: "a@b.se", password: "x")
+        Web.answer = { call in
+            guard call.path == "/api/blank-floorplan" else { return older(call) }
+            // A colleague sent one at the same time.
+            there.append((5, [812, 760]))
+            if hasArrived { there.append((6, [905, 812])) }
+            return instead
+        }
+        Web.forgetCalls()
+        let file = try await sync.add(scan: scan, roomPlan: nil, name: "Ekvägen 12")
+        await until("the web is asked: \(what)") { Web.calls.contains { $0.path == "/api/blank-floorplan" } }
+        Web.answer = older
+        let opened = phone.open()
+        await until("it is saved here all the while") { sync.queue.first?.isSaved == true }
+        sync.use(nil)
+        opened.sendNow()
+        await until("it is found or sent: \(what), \(hasArrived)") {
+            opened.sendNow()
+            return opened.queue.isEmpty && opened.inStep != nil
+        }
+        check(Web.calls.filter { $0.path == "/api/blank-floorplan" }.count == (hasArrived ? 1 : 2), "one plan: \(what), \(hasArrived)")
+        check(!Web.calls.contains { $0.method == "PUT" && $0.path.contains("/scans/") }, "and the whole scan only that way")
+        check(Web.address(given: hasArrived ? 6 : 7) == "Ekvägen 12", "with its address")
+        check(phone.files == 0 && opened.arrived.count <= 1 && !file.isEmpty, "and nothing is left behind")
+    }
 }
 
-// The app is ended while today's web is still at work.
+// Today's web may still be at work, so for five minutes a scan that is not there yet is only looked for.
 do {
+    there = []
     Web.answer = older
     let phone = Phone()
-    let sync = phone.open()
+    let sync = phone.open(patience: 330)
     try await sync.signIn(email: "a@b.se", password: "x")
     Web.answer = { call in call.path == "/api/blank-floorplan" ? .init(isNever: true) : older(call) }
     Web.forgetCalls()
     let file = try await sync.add(scan: scan, roomPlan: nil, name: nil)
     await until("it is asked") { Web.calls.contains { $0.path == "/api/blank-floorplan" } }
     check(sync.pending == [file], "it is on its way for as long as it is")
-    let opened = phone.open()
+    let opened = phone.open(patience: 330)
     Web.answer = older
     opened.sendNow()
-    await until("it is there afterwards") { opened.refusal(of: file) != nil }
+    await until("it has looked") { Web.calls.count { $0.path.hasPrefix("/api/images?kind=scans") } >= 2 }
     try await Task.sleep(for: .milliseconds(150))
-    check(Web.calls.filter { $0.path == "/api/blank-floorplan" }.count == 1, "and is not sent again by itself")
+    check(Web.calls.filter { $0.path == "/api/blank-floorplan" }.count == 1 && opened.pending == [file], "and is not sent again yet")
+    check(opened.words(for: opened.queue[0]) == "Sparas", "and nothing is said to be wrong")
+    there = [(8, [812, 905])]
+    opened.sendNow()
+    await until("then it is there") { opened.queue.isEmpty }
+    check(opened.arrived[8]?.file == file, "and is known again")
+}
+
+// Nothing to know it by, or a web that cannot show what it has: then, and only then, a person is asked.
+for hasList in [true, false] {
+    there = []
+    Web.answer = { call in !hasList && call.path.hasPrefix("/api/images") ? .init(status: 400, json: #"{"message":"Ogiltig listtyp."}"#) : older(call) }
+    let usual = Web.answer
+    let phone = Phone()
+    let sync = phone.open()
+    try await sync.signIn(email: "a@b.se", password: "x")
+    Web.answer = { call in call.path == "/api/blank-floorplan" ? .init(lost: .networkConnectionLost) : usual(call) }
+    Web.forgetCalls()
+    let bare = try ScanPlan(walls: [.init(start: PlanPoint(x: 0, y: 0), end: PlanPoint(x: 5, y: 0), thickness: nil)], doors: [], windows: [], openings: [], rooms: [], objects: []).jsonData()
+    let file = try await sync.add(scan: hasList ? bare : scan, roomPlan: nil, name: "Ekvägen 12")
+    await until("it is asked") { Web.calls.contains { $0.path == "/api/blank-floorplan" } }
+    Web.answer = usual
+    await until("a person is asked") {
+        sync.sendNow()
+        return sync.queue.first?.asks == true
+    }
+    check(sync.waiting == 0 && sync.words(for: sync.queue[0]) == "Finns den redan på webben?", "in plain words")
+    check(Web.calls.filter { $0.path == "/api/blank-floorplan" }.count == 1, "and it is not sent again by itself")
+    try await sync.name(file, "Ekvägen 14")
+    try await sync.save(file)
+    await until("unless one says so") { sync.queue.isEmpty && phone.files == 0 }
+    check(String(decoding: Web.calls.last { $0.path == "/api/blank-floorplan" }!.body, as: UTF8.self).contains("Ekvägen 14"), "with the address one gave it")
+}
+
+// Given another address while it is on its way: that is the one it has at the office.
+do {
+    Web.answer = whole
+    let phone = Phone()
+    let sync = phone.open()
+    try await sync.signIn(email: "a@b.se", password: "x")
+    Web.answer = { call in
+        if call.method == "PUT", call.path.contains("/scans/") { Thread.sleep(forTimeInterval: 0.2) }
+        return call.method == "PATCH" ? .init() : whole(call)
+    }
+    Web.forgetCalls()
+    let file = try await sync.add(scan: scan, roomPlan: nil, name: "Ekvägen 12")
+    await until("it is on its way") { Web.calls.contains { $0.method == "PUT" && $0.path.contains("/scans/") } }
+    try await sync.name(file, "Ekvägen 14")
+    check(sync.queue.first?.name == "Ekvägen 14", "it is seen at once")
+    await until("it goes") { sync.queue.isEmpty }
+    check(Web.calls.contains { $0.method == "PATCH" && String(decoding: $0.body, as: UTF8.self) == #"{"name":"Ekvägen 14"}"# }, "and the office hears it")
 }
 
 // A clear no from today's web, or none at all, is no plan there. Then it is tried again without asking anybody.

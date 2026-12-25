@@ -3,7 +3,7 @@ import UIKit
 
 @main
 struct ScannerApp: App {
-    @State private var sync = Sync.onThisPhone()
+    @State private var workspace = Workspace.onThisPhone()
 
     init() {
         // The large titles are light, like the headings on the other pages. The bar itself is left as the system
@@ -16,8 +16,8 @@ struct ScannerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView(sync: sync)
-                .modifier(KeepsInSync(sync: sync))
+            ContentView(workspace: workspace)
+                .modifier(KeepsInSync(sync: workspace.sync))
         }
     }
 }

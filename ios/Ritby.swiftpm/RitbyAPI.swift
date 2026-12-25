@@ -42,6 +42,10 @@ nonisolated struct Scan: Decodable, Identifiable, Hashable {
     var canDelete: Bool
     var thumb: String
     var sheet: String
+    /// "Entréplan", when the office has said so.
+    var floor: String?
+    /// Where the web keeps it. The drawing tool is opened with it.
+    var filePath: String?
 }
 
 nonisolated struct ScanPage: Decodable {
@@ -146,13 +150,14 @@ nonisolated struct RitbyAPI {
 
     /// To a web that has no /api/app/v1 yet. The request is the same, and it goes the way version 1.0 sends, with the
     /// cookie from `WebAppClient.login`. That way has no id for the scan, so the same scan twice is two plans.
-    func sendAsBefore(_ file: URL) async throws {
+    func sendAsBefore(_ file: URL) async throws -> Int {
         nonisolated struct Answer: Decodable {
             nonisolated struct Image: Decodable { var id: Int }
             var image: Image
         }
         do {
-            let _: Answer = try decode(await call("POST", "/api/blank-floorplan", file: file))
+            let answer: Answer = try decode(await call("POST", "/api/blank-floorplan", file: file))
+            return answer.image.id
         } catch var failure as APIFailure where failure.status == 400 {
             failure.code = "invalid_scan"
             throw failure
@@ -213,19 +218,15 @@ nonisolated struct RitbyAPI {
         return body[..<raw.lowerBound] + Data("}".utf8)
     }
 
-    private func call(
-        _ method: String, _ path: String, body: Data? = nil, file: URL? = nil, since tag: String? = nil
+    func call(
+        _ method: String, _ path: String, body: Data? = nil, type: String = "application/json", file: URL? = nil,
+        since tag: String? = nil, patience: Double = 15
     ) async throws -> (Data, HTTPURLResponse) {
-        // Resolved and not appended: the addresses in the answers have a query of their own.
-        var request = URLRequest(url: URL(string: path, relativeTo: server)!)
-        request.httpMethod = method
-        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        if body != nil || file != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        var request = request(method, path)
+        if body != nil || file != nil { request.setValue(type, forHTTPHeaderField: "Content-Type") }
         if let tag { request.setValue(tag, forHTTPHeaderField: "If-None-Match") }
-        // Pictures may be kept, their addresses change with the plan. Everything else is asked for anew.
-        if !path.contains("/sheet?") { request.cachePolicy = .reloadIgnoringLocalCacheData }
         // What is small answers at once or not at all. A scan may need its time on a poor network.
-        if file == nil { request.timeoutInterval = 15 }
+        if file == nil { request.timeoutInterval = patience }
 
         let answer: (data: Data, response: URLResponse)
         if let file {
@@ -236,21 +237,33 @@ nonisolated struct RitbyAPI {
             answer = try await URLSession.shared.data(for: request)
         }
         let response = answer.response as! HTTPURLResponse
-        guard (200..<300).contains(response.statusCode) || response.statusCode == 304 else {
-            nonisolated struct Refusal: Decodable { var code: String?, message: String }
-            let refusal = try? JSONDecoder().decode(Refusal.self, from: answer.data)
-            throw APIFailure(
-                status: response.statusCode,
-                code: refusal.map { $0.code ?? "refused" } ?? "unreadable",
-                message: refusal?.message ?? "Oväntat svar från webben (\(response.statusCode)).",
-                retryAfter: response.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)
-            )
-        }
+        guard (200..<300).contains(response.statusCode) || response.statusCode == 304 else { throw refusal(in: answer.data, response) }
         return (answer.data, response)
     }
 
+    func request(_ method: String, _ path: String) -> URLRequest {
+        // Resolved and not appended: the addresses in the answers have a query of their own.
+        var request = URLRequest(url: URL(string: path, relativeTo: server)!)
+        request.httpMethod = method
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        // Pictures may be kept, their addresses change with the plan. Everything else is asked for anew.
+        if !path.contains("/sheet?"), !path.contains("/api/image?") { request.cachePolicy = .reloadIgnoringLocalCacheData }
+        return request
+    }
+
+    func refusal(in data: Data, _ response: HTTPURLResponse) -> APIFailure {
+        nonisolated struct Refusal: Decodable { var code: String?, message: String }
+        let refusal = try? JSONDecoder().decode(Refusal.self, from: data)
+        return APIFailure(
+            status: response.statusCode,
+            code: refusal.map { $0.code ?? "refused" } ?? "unreadable",
+            message: refusal?.message ?? "Oväntat svar från webben (\(response.statusCode)).",
+            retryAfter: response.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)
+        )
+    }
+
     /// A Wi-Fi that wants you to sign in answers 200 with a page of its own, so a yes counts only when it can be read.
-    private func decode<Answer: Decodable>(_ answer: (Data, HTTPURLResponse)) throws -> Answer {
+    func decode<Answer: Decodable>(_ answer: (Data, HTTPURLResponse)) throws -> Answer {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         do {

@@ -102,6 +102,25 @@ extension ButtonStyle where Self == RitbyButton {
     static var ritbyQuiet: RitbyButton { RitbyButton(isMain: false) }
 }
 
+/// The second thing one can do on a page, or the way back: words alone, always right under the bronze button.
+struct RitbyWords: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(.titleAndIcon)
+            .font(.body.weight(.medium))
+            .foregroundStyle(Color.ritbyInk)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+extension ButtonStyle where Self == RitbyWords {
+    static var ritbyWords: RitbyWords { RitbyWords() }
+}
+
 /// The page's heading. It grows with the text size that is set in the phone.
 struct RitbyHeading: View {
     let words: String

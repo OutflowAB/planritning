@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The scan on a sheet of paper, as the office will have it on its computers. When it comes up the home still
-/// stands on the paper as a model, and then it lies down and is the plan.
+/// The scan on a sheet of paper, as the office will have it on its computers. When it comes up the home stands on the dark table
+/// as a model, as on the first page. Then the paper comes in under it, and it lies down and is the plan. Pulled at, the home gets
+/// up again and turns with the finger.
 struct PlanSheet: View {
     let home: HomeModel
     var address: String
@@ -9,9 +10,15 @@ struct PlanSheet: View {
     var isGuess = false
     var office: String? = nil
     var onEditAddress: (() -> Void)? = nil
+    /// False where the plan has been seen already, as in the list.
+    var comesUp = true
 
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    /// 0 is a home on the table, 1 a plan on its paper.
     @State private var lying = 0.0
+    @State private var turned = 70.0
+    @State private var isFlat = false
+    @GestureState(resetTransaction: Transaction(animation: Motion.springsBack)) private var pulled = CGSize.zero
 
     static let shape = 1 / 1.414
 
@@ -19,29 +26,69 @@ struct PlanSheet: View {
         GeometryReader { paper in
             let wide = paper.size.width
             VStack(spacing: 0) {
-                HomeDrawing(home: home, lying: lying)
+                HomeDrawing(home: home, turn: .degrees(turned + pulled.width * 0.4), lying: down * (1 - gotUp))
                     .padding(EdgeInsets(top: wide * 0.13, leading: wide * 0.11, bottom: wide * 0.05, trailing: wide * 0.11))
+                    .contentShape(Rectangle())
+                    .gesture(getsUp, including: comesUp && !reducesMotion ? .all : .subviews)
                 foot(wide)
                     .padding(EdgeInsets(top: 0, leading: wide * 0.09, bottom: wide * 0.075, trailing: wide * 0.09))
+                    // Written when the paper is there to write on.
+                    .modifier(Written(part: down))
             }
         }
         // Behind, not around: what lies over a shape cannot be found with VoiceOver.
-        .background {
-            RoundedRectangle(cornerRadius: 4)
-                .fill(Color(red: 0.949, green: 0.945, blue: 0.929))
-                .shadow(color: .black.opacity(0.5), radius: 17, y: 18)
-        }
+        .background { GeometryReader { SlidesIn(part: down, wide: $0.size.width) } }
         .aspectRatio(Self.shape, contentMode: .fit)
+        .sensoryFeedback(Feel.liesFlat, trigger: isFlat) { _, isFlat in isFlat }
         .task {
-            guard lying == 0 else { return }
+            guard comesUp, lying == 0 else { return }
             if reducesMotion {
                 lying = 1
-            } else {
-                // Long enough to see that it is the home one has just walked through.
-                try? await Task.sleep(for: .milliseconds(650))
-                withAnimation(.timingCurve(0.5, 0, 0.12, 1, duration: 1.5)) { lying = 1 }
+                return
             }
+            // It turns in, long enough to see that it is the home one has just walked through.
+            withAnimation(.timingCurve(0.2, 0.7, 0.3, 1, duration: 1.1)) { turned = 45 }
+            try? await Task.sleep(for: .milliseconds(550))
+            withAnimation(Motion.liesDown, completionCriteria: .logicallyComplete) { lying = 1 } completion: { isFlat = true }
         }
+    }
+
+    /// The paper comes from below and lies there before the home does.
+    private struct SlidesIn: View, Animatable {
+        var part: Double
+        let wide: Double
+        var animatableData: Double { get { part } set { part = newValue } }
+
+        var body: some View {
+            let isThere = min(1, max(0, part / 0.6))
+            PaperFace(wide: wide)
+                .offset(y: wide * 0.55 * pow(1 - isThere, 2))
+                .opacity(min(1, isThere * 8))
+        }
+    }
+
+    private struct Written: ViewModifier, Animatable {
+        var part: Double
+        var animatableData: Double { get { part } set { part = newValue } }
+        func body(content: Content) -> some View { content.opacity(max(0, (part - 0.7) / 0.3)) }
+    }
+
+    private var down: Double { comesUp ? lying : 1 }
+    /// Pulled upwards the home follows the finger: halfway up the paper it stands. To the sides it is the floors that move.
+    private var gotUp: Double { min(1, max(0, Double(-pulled.height) / 190)) }
+    private var getsUp: some Gesture {
+        DragGesture(minimumDistance: 14)
+            .updating($pulled) { drag, pulled, _ in
+                guard pulled != .zero || abs(drag.translation.height) > abs(drag.translation.width) else { return }
+                pulled = drag.translation
+            }
+            .onChanged { _ in isFlat = false }
+            .onEnded { _ in
+                Task {
+                    try? await Task.sleep(for: .milliseconds(320))
+                    isFlat = true
+                }
+            }
     }
 
     private func foot(_ wide: Double) -> some View {

@@ -14,6 +14,12 @@
 	<!-- Asked for the first time a scan is started. The address can always be written by hand. -->
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Platsen används bara medan du skannar, för att fylla i bostadens adress på planritningen.</string>
+	<!-- "Spara bild" on the share sheet. Without the words the app is closed by iOS when somebody presses it. -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Planritningen sparas bland dina bilder när du väljer det.</string>
+	<!-- 120 pictures a second on an iPhone Pro, also for what the app moves itself. -->
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<!-- RoomPlan needs ARKit; the App Store hides the app from iPhones without it. -->
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>

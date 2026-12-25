@@ -4,42 +4,56 @@ import Foundation
 /// it is there after the app has been closed, and sent twice it is still one plan. What it ends with says how far
 /// it has come, so that also is there after the app has been closed.
 actor Outbox {
-    enum Outcome { case empty, needsLogin(String), later(String, after: Double) }
+    /// `later` without words: nothing is wrong, it is only too early to tell.
+    enum Outcome { case empty, needsLogin(String), later(String?, after: Double) }
 
     private enum Step: String {
-        /// Finished. Nobody has pressed send yet.
+        /// Finished. Nobody has pressed "Spara" yet.
         case kept
-        /// On its way.
+        /// Saved, and on its way.
         case json
         /// Today's web has been asked to take it, and has not given an answer that can be trusted. It may be there.
         case asked
     }
 
-    /// A scan that has not reached the office, to show in the list.
+    /// A scan that has not reached the office.
     nonisolated struct Waiting: Identifiable, Equatable {
         var file: String
         var name: String?
         var scan: ScanPlan
         /// RoomPlan stopped before the whole home was scanned.
         var isPartial: Bool
-        /// It goes nowhere until somebody presses send.
-        var isKept: Bool
-        /// The web has been asked to take it and never answered, so it may be there already.
-        var mayHaveArrived: Bool
+        /// Somebody has looked at it and pressed "Spara". Until then it goes nowhere.
+        var isSaved: Bool
+        /// It may be at the office already, and only a person can tell.
+        var asks: Bool
         /// Why it was not taken. Then it waits for the person and not for the network.
         var refusal: String?
         var id: String { file }
     }
 
+    /// What today's web was like when it was asked to take a scan. Lies beside the scan until the answer has come.
+    private nonisolated struct Asked: Codable {
+        /// The newest scan it had. What it has got since then may be this one.
+        var newest: Int
+        var at: Date
+    }
+
     private let folder: URL
+    /// Today's web may work on a scan for this long after it was asked. What it does not have by then it never got.
+    private let patience: Double
     /// What the server refused, and why. It is tried again the next time the app starts.
     private var refused: [String: String] = [:]
+    /// The plans at the office that the scans have become, by the scans' names here.
+    private(set) var plans: [String: Int] = [:]
     /// Arrived, should the file itself not let itself be taken away.
     private var arrived: Set<String> = []
+    /// Those that only a person can tell whether they have arrived.
+    private var unsure: Set<String> = []
     private var underWay: String?
 
-    init(folder: URL = .applicationSupportDirectory.appending(path: "Skickas")) {
-        self.folder = folder
+    init(folder: URL = .applicationSupportDirectory.appending(path: "Skickas"), patience: Double = 330) {
+        (self.folder, self.patience) = (folder, patience)
     }
 
     /// As soon as the scan is finished. From here on it is safe. Returns what it is called, to follow it by.
@@ -58,9 +72,9 @@ actor Outbox {
         return file
     }
 
-    /// Another address, for a scan that is not on its way.
+    /// Another address. Also for one that is being sent just now: it is given its name when it has arrived.
     func name(_ file: String, _ name: String?) throws {
-        guard let place = place(of: file), step(of: place) == .kept || refusal(of: place) != nil else { return }
+        guard let place = place(of: file) else { return }
         let old = try Data(contentsOf: place), new = try RitbyAPI.body(old, named: name)
         guard new != old else { return }
         do {
@@ -71,11 +85,13 @@ actor Outbox {
         }
     }
 
-    /// When the person presses send, for the first time or once more.
+    /// When the person presses "Spara", or says that one that may have arrived has not.
     func release(_ file: String) throws {
         guard file != underWay, let place = place(of: file) else { return }
         try move(place, to: .json)
         refused[file] = nil
+        try? FileManager.default.removeItem(at: mark(of: file))
+        unsure.remove(file)
     }
 
     /// The oldest first.
@@ -87,55 +103,84 @@ actor Outbox {
 
     /// The newest first, as they are shown in the list.
     func waitingScans() -> [Waiting] {
-        nonisolated struct Request: Decodable { var scan: ScanPlan, name: String? }
-        return files().reversed().compactMap { file in
-            guard let data = try? Data(contentsOf: file), let request = try? JSONDecoder().decode(Request.self, from: data) else { return nil }
-            let refusal = refusal(of: file)
+        files().reversed().compactMap { file in
+            guard let request = request(in: file) else { return nil }
             return Waiting(
                 file: called(file), name: request.name, scan: request.scan, isPartial: called(file).contains(Self.partial),
-                isKept: step(of: file) == .kept || (step(of: file) == .asked && refusal != nil),
-                mayHaveArrived: step(of: file) == .asked, refusal: refusal
+                isSaved: step(of: file) != .kept, asks: unsure.contains(called(file)), refusal: refused[called(file)]
             )
         }
+    }
+
+    private nonisolated struct Request: Decodable { var scan: ScanPlan, name: String? }
+    private func request(in file: URL) -> Request? {
+        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Request.self, from: $0) }
     }
 
     /// Sends what waits, one at a time. Without a network it stops at the first, for the next would have to wait as well.
     func sendAll(with api: RitbyAPI) async -> Outcome {
         var late: Outcome?
         var passed: Set<String> = []
-        while let file = files().first(where: { step(of: $0) == .json && refused[called($0)] == nil && !passed.contains(called($0)) }),
-            let id = id(of: file) {
+        func isNext(_ file: URL) -> Bool {
+            step(of: file) != .kept && refused[called(file)] == nil && !unsure.contains(called(file)) && !passed.contains(called(file))
+        }
+        while let file = files().first(where: isNext), let id = id(of: file) {
             underWay = called(file)
             defer { underWay = nil }
+            let name = request(in: file)?.name
             do {
-                if try await isBeforeThisApp(api) {
-                    try await sendAsBefore(file, with: api)
+                let plan: Int
+                var isBefore = step(of: file) == .asked
+                if isBefore {
+                    // Asked once already, and the answer never came. So it is looked for before it is sent again.
+                    switch try await look(for: file, with: api) {
+                    case .there(let found): plan = found
+                    case .notThere:
+                        try? release(asked: file)
+                        continue
+                    case .tooEarly:
+                        passed.insert(called(file))
+                        late = late ?? .later(nil, after: 20)
+                        continue
+                    case .cannotTell:
+                        unsure.insert(called(file))
+                        continue
+                    }
+                } else if try await isBeforeThisApp(api) {
+                    isBefore = true
+                    plan = try await sendAsBefore(file, with: api)
                 } else {
                     let scan = try await api.send(file, as: id)
-                    // Thrown away while it was on its way.
-                    if place(of: called(file)) == nil { try? await api.delete(scan) }
+                    plan = scan.id
+                    if let place = place(of: called(file)) {
+                        // It was given another address while it was on its way.
+                        if let now = request(in: place), now.name != name { try? await api.rename(scan, to: now.name) }
+                    } else {
+                        // Thrown away while it was on its way.
+                        try? await api.delete(scan)
+                    }
                 }
+                // Today's web takes the address for itself, when the plan is there.
+                if isBefore, let place = place(of: called(file)), let name = request(in: place)?.name { try? await api.setAddress(name, of: [plan]) }
                 // Only now, with the plan's answer in hand.
+                if place(of: called(file)) != nil { plans[called(file)] = plan }
                 discard(called(file))
                 arrived.insert(called(file))
             } catch {
-                // If it has been thrown away in the meantime, it no longer matters how it went. Nor is anything
-                // asked of the web before the person has looked.
-                guard let place = place(of: called(file)), step(of: place) == .json else { continue }
-                guard let failure = error as? APIFailure else {
-                    return .later("Ingen kontakt med webben. Skanningen skickas när nätet är tillbaka.", after: 0)
-                }
+                // If it has been thrown away in the meantime, it no longer matters how it went.
+                guard place(of: called(file)) != nil else { continue }
+                guard let failure = error as? APIFailure else { return .later(Self.noNetwork, after: 0) }
                 if failure.needsLogin { return .needsLogin(failure.message) }
                 // A login of the phone's own, and a web that no longer knows of any. The old way needs another one.
-                if failure.isOlderWeb, api.token != nil { return .needsLogin("Logga in igen för att skicka.") }
+                if failure.isOlderWeb, api.token != nil { return .needsLogin("Logga in igen, så kommer allt på plats.") }
                 if failure.isFinal {
                     refused[called(file)] = failure.message
                 } else if failure.status >= 500, failure.retryAfter == nil {
                     // It may be this scan that the server cannot manage. It must not stand in the way of the others.
                     passed.insert(called(file))
-                    late = .later(failure.message, after: 0)
+                    late = .later(failure.isUnreadable ? Self.noNetwork : failure.message, after: 0)
                 } else {
-                    return .later(failure.message, after: failure.retryAfter ?? 0)
+                    return .later(failure.isUnreadable ? Self.noNetwork : failure.message, after: failure.retryAfter ?? 0)
                 }
             }
         }
@@ -155,15 +200,41 @@ actor Outbox {
     }
 
     /// The same scan twice is two plans there. So the file says that the web has been asked, from before it is asked
-    /// until there is a clear answer, also if the app is closed in between.
-    private func sendAsBefore(_ file: URL, with api: RitbyAPI) async throws {
+    /// until there is a clear answer, also if the app is closed in between. Beside it lies which scan was the newest then.
+    private func sendAsBefore(_ file: URL, with api: RitbyAPI) async throws -> Int {
+        if let newest = try await api.newestScanAsBefore() {
+            // Without this mark it goes all the same, and a person is asked if the answer is lost.
+            try? JSONEncoder().encode(Asked(newest: newest, at: .now)).write(to: mark(of: called(file)), options: .atomic)
+        }
+        // Thrown away while the web was asked.
+        guard place(of: called(file)) != nil else { throw CancellationError() }
         let asked = try move(file, to: .asked)
         do {
-            try await api.sendAsBefore(asked)
+            return try await api.sendAsBefore(asked)
         } catch {
-            if Self.isSurelyNotThere(after: error), place(of: called(file)) != nil { try move(asked, to: .json) }
+            if Self.isSurelyNotThere(after: error), place(of: called(file)) != nil { try release(asked: asked) }
             throw error
         }
+    }
+
+    private enum Found { case there(Int), notThere, tooEarly, cannotTell }
+
+    /// Whether a scan that today's web was asked to take is there: one that has come since, with this scan's doors, windows
+    /// and rooms, to the millimetre.
+    private func look(for file: URL, with api: RitbyAPI) async throws -> Found {
+        // Only the cookie opens the old routes.
+        guard api.token == nil, let data = try? Data(contentsOf: mark(of: called(file))),
+              let asked = try? JSONDecoder().decode(Asked.self, from: data), let scan = request(in: file)?.scan
+        else { return .cannotTell }
+        guard let (plan, isSure) = try await api.scanAsBefore(like: scan, after: asked.newest) else { return .cannotTell }
+        if let plan { return .there(plan) }
+        if Date.now.timeIntervalSince(asked.at) < patience { return .tooEarly }
+        return isSure ? .notThere : .cannotTell
+    }
+
+    private func release(asked file: URL) throws {
+        try move(file, to: .json)
+        try? FileManager.default.removeItem(at: mark(of: called(file)))
     }
 
     private static func isSurelyNotThere(after error: any Error) -> Bool {
@@ -178,18 +249,14 @@ actor Outbox {
     /// Throws away a scan, when the person says so.
     func discard(_ file: String) {
         if let place = place(of: file) { try? FileManager.default.removeItem(at: place) }
+        try? FileManager.default.removeItem(at: mark(of: file))
         refused[file] = nil
+        unsure.remove(file)
     }
 
     private static let partial = "-partial"
-
-    /// Why it waits for the person.
-    private func refusal(of file: URL) -> String? {
-        if step(of: file) == .asked, called(file) != underWay {
-            return "Inget svar kom. Se efter under Skannare på webben om skanningen är där, innan du skickar den igen."
-        }
-        return refused[called(file)]
-    }
+    /// Said under the plan while it waits.
+    static let noNetwork = "Väntar på nät"
 
     @discardableResult
     private func move(_ file: URL, to step: Step) throws -> URL {
@@ -198,6 +265,7 @@ actor Outbox {
         return new
     }
 
+    private func mark(of file: String) -> URL { folder.appending(path: "\(file).before") }
     private func place(of file: String) -> URL? { files().first { called($0) == file } }
     private func called(_ file: URL) -> String { file.deletingPathExtension().lastPathComponent }
     private func step(of file: URL) -> Step? { Step(rawValue: file.pathExtension) }

@@ -1,8 +1,7 @@
 # Ritby (iOS)
 
-Skanna en bostad med en LiDAR-iPhone, se planen på sitt ark och skicka den till kontoret. Den ligger
-sedan under **Skannare** på webben. Går den inte att skicka just då sparas den i telefonen och går
-iväg av sig själv.
+Skanna en bostad med en LiDAR-iPhone, se planen på sitt ark och spara den. Den ligger bland
+planritningarna i appen med en gång, och går till kontoret av sig själv så fort det finns nät.
 
 ## Första gången
 
@@ -20,15 +19,18 @@ iväg av sig själv.
 Med ett gratis Apple-ID slutar appen fungera efter 7 dagar — kör den från Xcode igen.
 RoomPlan fungerar inte i simulatorn.
 
-## Skanna och skicka
+## Skanna och spara
 
 1. **Starta skanning**, gå långsamt längs väggarna och få med dörrar och fönster. Första gången frågar
    telefonen om platsen, för att föreslå bostadens adress. Säger man nej skriver man adressen själv.
 2. Tryck **Klar**. Skanningen sparas i telefonen, och arket kommer upp med planen och adressen. Tryck på
-   adressen för att ändra den. Vill man skicka senare ligger skanningen kvar under fliken **Skanningar**.
-3. **Skicka till kontoret**. Första gången loggar man in med samma e-post och lösenord som på webben,
-   eller med koden som finns under **Skannare → Koppla telefon**. Sedan är telefonen inloggad.
-4. Alternativ: **⋯ → Dela som fil** → AirDrop till datorn, och **Skannare → Importera skanning**.
+   adressen för att ändra den.
+3. **Spara**. Planen lägger sig bland de andra under fliken **Planritningar**. Finns det inget nät står det
+   "Väntar på nät" under den tills den har gått iväg. Är ingen inloggad ligger den kvar i telefonen och går
+   iväg när man loggar in: under **Konto**, med samma e-post och lösenord som på webben eller med koden som
+   finns under **Skannare → Koppla telefon**.
+4. Alternativ, innan man sparar: **⋯ → Dela skanningen som fil** → AirDrop till datorn, och
+   **Skannare → Importera skanning**.
    - `skanning-….json` är filen att importera.
    - `skanning-…-roomplan.json` är RoomPlans egna rådata, för att kontrollera konverteringen mot
      riktiga skanningar.
@@ -89,7 +91,7 @@ swiftc -swift-version 6 ios/Ritby.swiftpm/{ScanPlan,HomeModel,AddressParts}.swif
 
 ```bash
 swiftc -swift-version 6 -default-isolation MainActor \
-  ios/Ritby.swiftpm/{ScanPlan,WebAppClient,RitbyAPI,Outbox,Sync,Keychain,PairingLink,HomeModel}.swift \
+  ios/Ritby.swiftpm/{ScanPlan,WebAppClient,RitbyAPI,OfficeAPI,Outbox,Sync,Keychain,PairingLink,HomeModel}.swift \
   ios/SyncCheck/main.swift -o /tmp/sync-check && /tmp/sync-check
 ```
 

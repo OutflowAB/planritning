@@ -20,7 +20,7 @@
 	</array>
 	<!-- E-mail (login), the phone's own id, and scans with their address are sent to the user's own web app for the
 	     app's function. The coordinates only go to Apple's maps, but the address they suggest goes along with a scan that is
-	     sent, and it says where the phone was. So the location is declared as well. -->
+	     sent, and it says where the phone was. So the location is declared as well. A picture of an old drawing is sent when somebody has it drawn again. -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
 		<dict>
@@ -56,6 +56,16 @@
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeEnvironmentScanning</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array><string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string></array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePhotosorVideos</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>

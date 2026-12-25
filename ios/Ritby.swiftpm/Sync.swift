@@ -19,13 +19,20 @@ final class Sync {
     /// Shown at the top of the pages. Nil on a web that cannot tell.
     private(set) var office: String?
     private(set) var email: String
+    /// Somebody has scanned with this phone, and knows how it is done.
+    private(set) var hasScanned: Bool
     /// When the web last answered.
     private(set) var inStep: Date?
 
     /// The scans that are only on this phone, the newest first.
     private(set) var queue: [Outbox.Waiting] = []
-    /// How many of them that go by themselves when they can.
-    var waiting: Int { queue.count { !$0.isKept && $0.refusal == nil } }
+    /// Finished, but nobody has pressed "Spara": the app was closed, or the phone rang.
+    var unsaved: [Outbox.Waiting] { queue.filter { !$0.isSaved } }
+    /// How many that go by themselves when they can.
+    var waiting: Int { queue.count { $0.isSaved && $0.refusal == nil && !$0.asks } }
+    /// Those that have reached the office since the app was opened, by their numbers there. The phone still has their drawings,
+    /// and shows them until the web's own have been fetched.
+    private(set) var arrived: [Int: Outbox.Waiting] = [:]
     /// Why something still waits, in words to show as they are.
     private(set) var message: String?
 
@@ -55,6 +62,7 @@ final class Sync {
         static let email = "webAppEmail"
         static let signedIn = "webAppSignedIn"
         static let office = "officeName"
+        static let hasScanned = "hasScanned"
     }
 
     /// Only a build of one's own can talk to a web of one's own.
@@ -74,6 +82,7 @@ final class Sync {
         self.keychain = keychain
         email = kept.string(forKey: Key.email) ?? ""
         office = kept.string(forKey: Key.office)
+        hasScanned = kept.bool(forKey: Key.hasScanned)
         login = keychain.load(Login.self, "login")
         if login == nil, kept.bool(forKey: Key.signedIn) {
             login = Login(server: WebAppClient.address(from: address) ?? Self.webApp, token: nil)
@@ -90,7 +99,6 @@ final class Sync {
 
     /// Where one signs in. In version 1.0 everybody wrote the address, and what was written wrong there must not follow along.
     var server: URL { (hasOwnServer ? WebAppClient.address(from: address) : nil) ?? Self.webApp }
-    var scansPage: URL { (login?.server ?? server).appending(path: "skannare") }
     private var api: RitbyAPI? { login.map { RitbyAPI(server: $0.server, token: $0.token) } }
 
     // MARK: - Whose phone it is
@@ -137,7 +145,7 @@ final class Sync {
         self.login = login
         keychain.save(login, "login")
         message = nil
-        if login == nil { (scans, hasMore, tag, next, inStep, pictures) = (nil, false, nil, nil, nil, [:]) }
+        if login == nil { (scans, hasMore, tag, next, inStep, pictures, arrived) = (nil, false, nil, nil, nil, [:], [:]) }
         sendNow()
     }
 
@@ -159,11 +167,13 @@ final class Sync {
     func keep(scan: Data, roomPlan: Data?, name: String?, isPartial: Bool = false) async throws -> String {
         let file = try await outbox.keep(scan: scan, roomPlan: roomPlan, name: name, isPartial: isPartial)
         await count()
+        hasScanned = true
+        kept.set(true, forKey: Key.hasScanned)
         return file
     }
 
-    /// When the person presses send. Without a login it waits for one.
-    func send(_ file: String) async throws {
+    /// When the person presses "Spara". It goes by itself from here on: now, when the network is back, or when somebody has signed in.
+    func save(_ file: String) async throws {
         try await outbox.release(file)
         await count()
         // What was said last was about another one.
@@ -176,12 +186,24 @@ final class Sync {
         await count()
     }
 
+    /// A quiet word about a scan that has not reached the office yet.
+    func words(for scan: Outbox.Waiting) -> String {
+        if scan.asks { return "Finns den redan på webben?" }
+        if let why = scan.refusal { return why }
+        if login == nil { return "Väntar på att ni loggar in" }
+        return message ?? "Sparas"
+    }
+
     private func count() async {
-        let queue = await outbox.waitingScans()
+        let (queue, plans) = await (outbox.waitingScans(), outbox.plans)
+        // In the same moment, so that no plan is ever away from the list.
+        for scan in self.queue {
+            if let plan = plans[scan.file], arrived[plan] == nil { arrived[plan] = scan }
+        }
         if self.queue != queue { self.queue = queue }
     }
 
-    /// Throws away a scan that has not been sent.
+    /// Throws away a scan that has not reached the office.
     func discard(_ file: String) async {
         await outbox.discard(file)
         await count()
@@ -256,6 +278,13 @@ final class Sync {
         } catch {
             // Heard next time.
         }
+    }
+
+    /// Heard by whoever asked the web for something else than scans. What waits is kept, as always.
+    func loginRanOut(_ login: Login, _ why: String) {
+        guard self.login == login else { return }
+        use(nil)
+        message = why
     }
 
     /// Unless the phone has been connected anew in the meantime.

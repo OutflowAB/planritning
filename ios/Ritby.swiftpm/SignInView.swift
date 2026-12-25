@@ -4,8 +4,6 @@ import SwiftUI
 /// The office's own account, the same as on the web. The code is for whoever would rather not write the password.
 struct SignInView: View {
     let sync: Sync
-    /// There is a scan that is sent as soon as this is done.
-    var sendsAfter = false
     var onDone: () -> Void = {}
 
     @Environment(\.dismiss) private var dismiss
@@ -80,7 +78,7 @@ struct SignInView: View {
                 .modifier(RitbyField(isActive: field == .address))
             #endif
             trouble
-            Button(isBusy ? "Loggar in…" : sendsAfter ? "Logga in och skicka" : "Logga in", action: signIn)
+            Button(isBusy ? "Loggar in…" : "Logga in", action: signIn)
                 .buttonStyle(.ritbyMain)
                 .disabled(isBusy || email.isEmpty || password.isEmpty)
                 .padding(.top, 10)

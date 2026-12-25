@@ -1,28 +1,8 @@
 import SwiftUI
 
-/// The finished scan on its sheet, with the address it will have on the plan. When it has been sent only the words
-/// and the buttons change: the sheet lies still, for it is the same plan that the office now has.
+/// The finished scan on its sheet: one looks at it, puts the address right, and saves it. That is all there is to it: a saved scan
+/// lies among the plans at once, and gets to the office by itself.
 struct ResultView: View {
-    /// How it goes for the scan on its way to the office.
-    enum Sending: Equatable {
-        case ready
-        /// It goes by itself, also when one leaves the page.
-        case sending
-        case sent
-        /// It is safe on the phone, and goes by itself when it can.
-        case waits(String)
-        /// It is safe on the phone, and nobody is signed in.
-        case needsLogin
-        case failed(String)
-
-        var isOnItsWay: Bool {
-            switch self {
-            case .sending, .sent, .waits, .needsLogin: true
-            case .ready, .failed: false
-            }
-        }
-    }
-
     let home: HomeModel
     var office: String? = nil
     let address: String
@@ -30,109 +10,48 @@ struct ResultView: View {
     let isGuess: Bool
     /// RoomPlan stopped by itself, so a part of the home may be missing.
     let limitReached: Bool
-    let sending: Sending
+    var trouble: String? = nil
     let onEditAddress: () -> Void
-    let onSend: () -> Void
-    let onSignIn: () -> Void
-    let onNewScan: () -> Void
+    /// With where the paper lies on the screen, for it to fly from there.
+    let onSave: (CGRect) -> Void
+    let onScanAgain: () -> Void
 
-    @State private var isUp = false
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @State private var paper = CGRect.zero
 
     var body: some View {
         RitbyPage(top: 0) {
-            RitbyHeading(heading)
-                .contentTransition(.opacity)
-            PlanSheet(home: home, address: address, isGuess: isGuess, office: office, onEditAddress: sending.isOnItsWay ? nil : onEditAddress)
+            // A house with several floors has them here side by side, see `FloorPapers`.
+            PlanSheet(home: home, address: address, isGuess: isGuess, office: office, onEditAddress: onEditAddress)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { paper = $0 }
                 .frame(minHeight: 300, maxHeight: .infinity)
-                .padding(EdgeInsets(top: 18, leading: 8, bottom: 20, trailing: 8))
-                .offset(y: isUp || reducesMotion ? 0 : 24)
-            under
-                .padding(.bottom, 20)
-            buttons
+                .padding(EdgeInsets(top: 6, leading: 0, bottom: 18, trailing: 0))
+                // The paper comes from under the buttons, and never lies over them.
+                .zIndex(-1)
+            Text(under.words)
+                .font(.body)
+                .foregroundStyle(under.isLoud ? Color.ritbyInk : Color.ritbySoft)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 28)
+                .contentTransition(.opacity)
+                .animation(Motion.says, value: under.words)
+                .padding(.bottom, 18)
+            // "En våning till" and "Ett rum till" come here, side by side and .ritbyQuiet.
+            Button("Spara") { onSave(paper) }
+                .buttonStyle(.ritbyMain)
+            Button("Skanna om", action: onScanAgain)
+                .buttonStyle(.ritbyWords)
+                .padding(.top, 6)
         }
-        .animation(.spring(duration: 0.4), value: sending)
-        .sensoryFeedback(.success, trigger: sending) { _, now in now == .sent }
-        .onAppear { withAnimation(.spring(duration: 0.45, bounce: 0.15)) { isUp = true } }
-        // Whoever cannot see the page hears how it went.
-        .onChange(of: sending) { _, now in
-            if let words = spoken(now) { AccessibilityNotification.Announcement(words).post() }
-        }
+        // Whoever cannot see the page hears that it is done.
+        .onAppear { AccessibilityNotification.Announcement("Skanningen är klar").post() }
     }
 
-    private var heading: String {
-        switch sending {
-        case .ready, .sending, .failed: "Skanningen är klar"
-        case .sent: "Klar på datorn"
-        case .waits, .needsLogin: "Sparad i telefonen"
-        }
-    }
-
-    private func spoken(_ sending: Sending) -> String? {
-        switch sending {
-        case .ready: nil
-        case .sending: "Skickar"
-        case .sent: "Klar på datorn. Ligger under Skannare."
-        case .waits(let why), .failed(let why): why
-        case .needsLogin: "Sparad i telefonen. Logga in så skickas den."
-        }
-    }
-
-    private var under: some View {
-        VStack(spacing: 8) {
-            switch sending {
-            case .failed(let why): Text(why).foregroundStyle(Color.ritbyInk)
-            case .waits(let why): Text(why).foregroundStyle(Color.ritbyInk)
-            case .needsLogin: Text("Logga in så skickas den.").foregroundStyle(Color.ritbyInk)
-            case .sent:
-                HStack(spacing: 10) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 26))
-                        .foregroundStyle(Color(red: 0.165, green: 0.114, blue: 0.051), Color.ritbySignal)
-                    Text("Ligger under Skannare")
-                        .fontWeight(.medium)
-                        .foregroundStyle(Color.ritbyInk)
-                }
-                .accessibilityElement(children: .combine)
-                .transition(.scale(scale: 0.85).combined(with: .opacity))
-            case .ready, .sending:
-                if limitReached {
-                    Text("Skanningen blev för stor och stoppades. Det som hann skannas är med. Skanna resten för sig.")
-                        .foregroundStyle(Color.ritbySignal)
-                } else {
-                    Text(home.contents)
-                }
-                if isGuess {
-                    Text(address.contains(where: \.isNumber) ? "Stämmer adressen? Tryck för att ändra." : "Vilket nummer? Tryck för att skriva det.")
-                        .foregroundStyle(Color.ritbyInk)
-                }
-            }
-        }
-        .font(.body)
-        .foregroundStyle(Color.ritbySoft)
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, minHeight: 28)
-    }
-
-    @ViewBuilder private var buttons: some View {
-        VStack(spacing: 12) {
-            if sending == .needsLogin {
-                Button("Logga in", action: onSignIn).buttonStyle(.ritbyMain)
-                Button("Skanna nästa bostad", action: onNewScan).buttonStyle(.ritbyQuiet)
-            } else if sending == .sending {
-                Button {} label: { Label("Skickar…", systemImage: "arrow.up") }
-                    .buttonStyle(.ritbyMain)
-                    .disabled(true)
-                Button("Skanna nästa bostad", action: onNewScan).buttonStyle(.ritbyQuiet)
-            } else if sending.isOnItsWay {
-                Button(action: onNewScan) { Label("Skanna nästa bostad", systemImage: "viewfinder") }
-                    .buttonStyle(.ritbyMain)
-            } else {
-                Button(action: onSend) { Label("Skicka till kontoret", systemImage: "arrow.up") }
-                    .buttonStyle(.ritbyMain)
-                Button("Ny skanning", action: onNewScan).buttonStyle(.ritbyQuiet)
-            }
-        }
+    /// One line, so that the paper lies still whatever is said under it.
+    private var under: (words: String, isLoud: Bool) {
+        if let trouble { return (trouble, true) }
+        if limitReached { return ("Skanningen blev för stor och stoppades. Det som hann skannas är med. Skanna resten för sig.", true) }
+        if isGuess { return (address.contains(where: \.isNumber) ? "Stämmer adressen? Tryck för att ändra." : "Vilket nummer? Tryck på adressen.", true) }
+        return (home.contents, false)
     }
 }

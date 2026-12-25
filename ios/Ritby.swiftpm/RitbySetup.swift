@@ -61,6 +61,14 @@ extension Sync {
     }
 }
 
+extension Workspace {
+    static func onThisPhone() -> Workspace {
+        let workspace = Workspace(sync: .onThisPhone())
+        workspace.redraws.onWorking = TimeToFinish(called: "Rita om ritningar").hold
+        return workspace
+    }
+}
+
 extension View {
     func cameraIsOff(_ isShown: Binding<Bool>) -> some View {
         alert("Kameran är avstängd för Ritby", isPresented: isShown) {
@@ -74,12 +82,15 @@ extension View {
 
 /// Lets a scan reach the office although the phone has been put away. iOS gives about half a minute.
 final class TimeToFinish {
+    private let name: String
     private var task = UIBackgroundTaskIdentifier.invalid
+
+    init(called name: String = "Skicka skanningar") { self.name = name }
 
     func hold(_ isSending: Bool) {
         end()
         guard isSending else { return }
-        task = UIApplication.shared.beginBackgroundTask(withName: "Skicka skanningar") { [weak self] in self?.end() }
+        task = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in self?.end() }
     }
 
     private func end() {
