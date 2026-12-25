@@ -1,0 +1,285 @@
+import Foundation
+import Observation
+
+nonisolated struct Login: Codable, Equatable {
+    var server: URL
+    /// Nil for someone who signed in with e-mail and password, whose login is a cookie.
+    var token: String?
+}
+
+/// Keeps the phone and the office in step: who the phone belongs to, what waits to be sent, and the office's
+/// scans. On the main actor, so the pages can show it as it is.
+@Observable
+final class Sync {
+    /// Where Ritby is on the web.
+    static let webApp = URL(string: "https://planritning.vercel.app")!
+
+    /// Nil until the phone is connected. What is scanned meanwhile waits.
+    private(set) var login: Login?
+    /// Shown at the top of the pages. Nil on a web that cannot tell.
+    private(set) var office: String?
+    private(set) var email: String
+    /// When the web last answered.
+    private(set) var inStep: Date?
+
+    /// The names of the files that wait to be sent, and the same scans to show.
+    private(set) var pending: Set<String> = []
+    private(set) var queue: [Outbox.Waiting] = []
+    var waiting: Int { pending.count }
+    /// Why something still waits, in words to show as they are.
+    private(set) var message: String?
+
+    /// The office's scans, the newest first. Nil until they have been fetched.
+    private(set) var scans: [Scan]?
+    /// A web that is older than this app has no list to give.
+    private(set) var hasNoList = false
+    private(set) var hasMore = false
+
+    @ObservationIgnored private let outbox: Outbox
+    @ObservationIgnored private let kept: UserDefaults
+    @ObservationIgnored private let keychain: Keychain
+    @ObservationIgnored private var about: AboutPhone
+    @ObservationIgnored private var isWanted = false
+    @ObservationIgnored private var isRunning = false
+    @ObservationIgnored private var rest: Task<Void, Never>?
+    @ObservationIgnored private var tag: String?
+    @ObservationIgnored private var next: String?
+    @ObservationIgnored private var pictures: [String: Data] = [:]
+
+    /// The names version 1.0 used, so whoever is signed in there still is after the update.
+    private enum Key {
+        static let address = "webAppAddress"
+        static let email = "webAppEmail"
+        static let signedIn = "webAppSignedIn"
+        static let office = "officeName"
+    }
+
+    init(outbox: Outbox, about: AboutPhone, kept: UserDefaults = .standard, keychain: Keychain = Keychain()) {
+        self.outbox = outbox
+        self.about = about
+        self.kept = kept
+        self.keychain = keychain
+        email = kept.string(forKey: Key.email) ?? ""
+        office = kept.string(forKey: Key.office)
+        login = keychain.load(Login.self, "login")
+        if login == nil, kept.bool(forKey: Key.signedIn) {
+            login = Login(server: server, token: nil)
+            keychain.save(login, "login")
+        }
+        kept.removeObject(forKey: Key.signedIn)
+    }
+
+    /// Only somebody who runs a web of their own has written another address.
+    var address: String {
+        get { kept.string(forKey: Key.address) ?? "" }
+        set { kept.set(newValue, forKey: Key.address) }
+    }
+
+    var server: URL { WebAppClient.address(from: address) ?? Self.webApp }
+    var scansPage: URL { (login?.server ?? server).appending(path: "skannare") }
+    private var api: RitbyAPI? { login.map { RitbyAPI(server: $0.server, token: $0.token) } }
+
+    // MARK: - Whose phone it is
+
+    /// With the office's own account, the same as on the web.
+    func signIn(email: String, password: String) async throws {
+        let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        let server = server
+        try await WebAppClient(baseURL: server, session: .shared).login(email: email, password: password)
+        self.email = email
+        kept.set(email, forKey: Key.email)
+        do {
+            try await connect(to: server)
+        } catch let failure as APIFailure where failure.code == "pairing_unavailable" || failure.isOlderWeb {
+            // The web cannot give the phone a login of its own yet. The one it has works for a week.
+            use(Login(server: server, token: nil))
+            await askWhoseItIs()
+        }
+    }
+
+    /// With what the QR code gave, or with nothing for someone who has just signed in.
+    func connect(to server: URL, with code: PairingCode? = nil) async throws {
+        // The same id for as long as this phone lives, so that it does not turn up twice at the office.
+        let installation = keychain.load(UUID.self, "installation") ?? UUID()
+        guard keychain.save(installation, "installation") else {
+            throw APIFailure(status: 0, code: "not_kept", message: "Telefonen kunde inte spara inloggningen. Starta om den och försök igen.")
+        }
+        let connection = try await RitbyAPI(server: server).connect(with: code, installation: installation, about: about)
+        call(connection.office.name)
+        use(Login(server: server, token: connection.token))
+    }
+
+    /// Takes the phone away from the office. What waits to be sent is kept.
+    func signOut() async {
+        if let api, api.token != nil { try? await api.disconnect() }
+        let cookies = HTTPCookieStorage.shared
+        cookies.cookies(for: login?.server ?? server)?.forEach(cookies.deleteCookie)
+        call(nil)
+        use(nil)
+    }
+
+    /// Also for someone who signed in with e-mail: `Login(server: base, token: nil)`. Nil forgets the login, not the scans.
+    func use(_ login: Login?) {
+        self.login = login
+        keychain.save(login, "login")
+        message = nil
+        if login == nil { (scans, hasMore, tag, next, inStep, pictures) = (nil, false, nil, nil, nil, [:]) }
+        sendNow()
+    }
+
+    private func call(_ office: String?) {
+        self.office = office
+        kept.set(office, forKey: Key.office)
+    }
+
+    private func askWhoseItIs() async {
+        guard let api, let me = try? await api.me(), login?.token == api.token else { return }
+        call(me.office.name)
+        inStep = .now
+    }
+
+    // MARK: - What waits to be sent
+
+    /// When the person presses send. The scan is on the disk before the first try to send it. What comes back
+    /// tells how it goes for it: it is in `pending`, it has a `refusal`, or it is sent.
+    @discardableResult
+    func add(scan: Data, roomPlan: Data?, name: String?) async throws -> String {
+        let file = try await outbox.add(scan: scan, roomPlan: roomPlan, name: name)
+        await count()
+        sendNow()
+        return file
+    }
+
+    /// Why the server would not take this scan, if it would not.
+    func refusal(of file: String) -> String? {
+        queue.first { $0.file == file }?.refusal
+    }
+
+    private func count() async {
+        let queue = await outbox.waitingScans()
+        pending = Set(await outbox.waiting().map(\.lastPathComponent))
+        if self.queue != queue { self.queue = queue }
+    }
+
+    /// Throws away a scan that has not been sent.
+    func discard(_ file: String) async {
+        await outbox.discard(file)
+        await count()
+    }
+
+    /// When the app comes to the front, when the network is back, and for the button "Försök igen".
+    func sendNow() {
+        isWanted = true
+        rest?.cancel()
+        guard !isRunning else { return }
+        isRunning = true
+        Task {
+            var pause = 5.0
+            while isWanted {
+                isWanted = false
+                await count()
+                guard let api else { continue }
+                await checkIn(with: api)
+                guard waiting > 0, login != nil else { continue }
+
+                let outcome = await outbox.sendAll(with: api)
+                await count()
+                switch outcome {
+                case .empty:
+                    pause = 5
+                    message = nil
+                    inStep = .now
+                    await refresh()
+                    // One more round, to tell the office that nothing waits.
+                    isWanted = true
+                case .needsLogin(let why):
+                    forget(api, why)
+                case .later(let why, let asked):
+                    message = why
+                    let seconds = max(pause, asked)
+                    let rest = Task { _ = try? await Task.sleep(for: .seconds(seconds)) }
+                    self.rest = rest
+                    await rest.value
+                    pause = min(pause * 3, 300)
+                    isWanted = true
+                }
+            }
+            isRunning = false
+        }
+    }
+
+    private func checkIn(with api: RitbyAPI) async {
+        guard api.token != nil else { return }
+        about.waiting = waiting
+        do {
+            if let token = try await api.checkIn(about), login?.token == api.token {
+                login = Login(server: api.server, token: token)
+                keychain.save(login, "login")
+            }
+            inStep = .now
+        } catch let failure as APIFailure where failure.needsLogin {
+            forget(api, failure.message)
+        } catch {
+            // Heard next time.
+        }
+    }
+
+    /// Unless the phone has been connected anew in the meantime.
+    private func forget(_ api: RitbyAPI, _ why: String) {
+        guard login?.token == api.token else { return }
+        use(nil)
+        message = why
+    }
+
+    // MARK: - The office's scans
+
+    /// Asks whether something has changed. Without a network the list stays as it was.
+    func refresh() async {
+        guard let api else { return }
+        if office == nil { await askWhoseItIs() }
+        do {
+            if let page = try await api.scans(since: tag), login?.token == api.token {
+                (scans, next, hasMore, tag) = (page.scans, page.next, page.next != nil, page.tag)
+            }
+            (inStep, hasNoList) = (.now, false)
+        } catch let failure as APIFailure where failure.needsLogin {
+            forget(api, failure.message)
+        } catch let failure as APIFailure where failure.isOlderWeb {
+            hasNoList = true
+        } catch {
+            // Asked again in a while.
+        }
+    }
+
+    func fetchMore() async {
+        guard let api, let after = next, let page = try? await api.scans(after: after), next == after else { return }
+        // A plan that came in while the pages were turned would otherwise be there twice.
+        let known = Set((scans ?? []).map(\.id))
+        scans = (scans ?? []) + page.scans.filter { !known.contains($0.id) }
+        (next, hasMore) = (page.next, page.next != nil)
+    }
+
+    func rename(_ scan: Scan, to name: String?) async throws {
+        guard let api else { return }
+        try await api.rename(scan, to: name)
+        if let place = scans?.firstIndex(where: { $0.id == scan.id }), let name { scans?[place].title = name }
+        tag = nil
+        await refresh()
+    }
+
+    func delete(_ scan: Scan) async throws {
+        guard let api else { return }
+        try await api.delete(scan)
+        scans?.removeAll { $0.id == scan.id }
+        tag = nil
+    }
+
+    /// A picture of a plan. Its address changes with the plan, so a picture that has been fetched is never old.
+    func picture(_ address: String) async -> Data? {
+        if let known = pictures[address] { return known }
+        guard let api, let data = try? await api.picture(address) else { return nil }
+        if pictures.count > 200 { pictures = [:] }
+        pictures[address] = data
+        return data
+    }
+}
