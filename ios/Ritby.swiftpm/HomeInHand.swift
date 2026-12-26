@@ -41,6 +41,8 @@ final class HomeInHand: Identifiable {
         share()
     }
 
+    func say(_ words: String) { note = words }
+
     /// "Vrid", a quarter turn for each press.
     func turn() {
         steps.take(steps.now.moved { FloorTurn.quarterTurned($0) })

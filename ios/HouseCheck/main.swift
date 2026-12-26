@@ -187,7 +187,69 @@ nonisolated final class Settings: UserDefaults, @unchecked Sendable {
         try await home.add(try made(turned: 45, { $0.room("bathroom", 0, 3.4, 2, 2.6, floor: -1.4) }, { above(&$0, 1.3) }), next.goal, end: nil)
         check(home.floors.map(\.level) == [50, 51] && home.floors.allSatisfy { $0.part == nil }, "the piece of the entrance floor does not become a sheet: \(home.floors.map(\.level))")
 
+        // MARK: Another room on the same floor
+        await home.throwAway()
+        home = HouseInHand(sync: sync)
+        home.address = "Ekvägen 4"
+        // The kitchen and the bathroom, and then the living room from the kitchen.
+        func part(turned: Double = 0, _ rooms: Set<String>) throws -> CapturedRoom {
+            var maker = RoomMaker()
+            maker.turned = turned
+            if rooms.contains("kitchen") {
+                maker.room("kitchen", 0, 0, 4, 3.4, floor: -1.4)
+                maker.window((1.5, 0), (2.9, 0), in: maker.walls[0]["identifier"] as! String, low: -0.5)
+            }
+            if rooms.contains("bathroom") { maker.room("bathroom", 0, 3.4, 2, 2.6, floor: -1.4) }
+            if rooms.contains("livingRoom") { maker.room("livingRoom", 4, 0, 5, 6, floor: -1.4) }
+            return try maker.made()
+        }
+        try await home.add(try part(["kitchen", "bathroom"]), end: .tooLarge)
+        next = home.nextRoom()!
+        check(next.goal.level == 50 && next.goal.onto === home.floors[0], "more of the floor that lies in front")
+        try await home.add(try part(turned: 130, ["kitchen", "livingRoom"]), next.goal, end: nil)
+        check(home.joining != nil && home.floors.count == 2 && sync.queue.count == 2, "both are on the disk while it is asked whether it lies right")
+        check(home.floors.compactMap(home.name) == ["Del 1", "Del 2"], "each with a sheet: \(home.floors.compactMap(home.name))")
+        home.tryNextPlace()
+        while home.joining!.index != 0 { home.tryNextPlace() }
+        // Closed in the middle of the question: two sheets, and the question can be asked again.
+        sync = await open()
+        home = HouseInHand(sync.queue[0], sync: sync)
+        check(home.floors.count == 2 && home.whole(of: home.floors[1]) === home.floors[0] && home.whole(of: home.floors[0]) == nil, "the two parts are still there")
+        await home.fit(home.floors[1], on: home.floors[0])
+        check(home.joining != nil, "and are laid on each other again")
+        await home.accept()
+        check(home.joining == nil && home.floors.count == 1 && sync.queue.count == 1, "one sheet, and one scan that waits")
+        check(home.floors[0].steps.now.scan.rooms.count == 3 && sync.queue[0].scan == written(home.floors[0]), "with three rooms: \(home.floors[0].steps.now.scan.rooms.map(\.name))")
+        check(home.floors[0].end == nil && !sync.queue[0].isPartial && sync.queue[0].name == "Ekvägen 4", "nothing is missing any more, and the address is there")
+        check(abs((home.floors[0].facts.area ?? 0) - 48.8) < 2, "about 49 m²: \(home.floors[0].facts.area ?? 0)")
+
+        // A room of another home: beside the other, and that is said.
+        var other = RoomMaker()
+        other.room("bedroom", 0, 0, 2.9, 7.7, floor: -1.4)
+        other.room("unidentified", 2.9, 0, 1.3, 2.2, floor: -1.4)
+        try await home.add(try other.made(), home.nextRoom()!.goal, end: nil)
+        if home.joining == nil {
+            check(home.floors.count == 2 && home.floors[1].note != nil, "it does not fit, and lies on a sheet of its own")
+        } else {
+            home.keepApart()
+            check(home.floors.count == 2 && sync.queue.count == 2, "kept apart")
+        }
+        await home.remove(home.floors[1])
+        // No room for the joined one: both parts are as they were.
+        try await home.add(try part(turned: 30, ["livingRoom", "kitchen"]), home.nextRoom()!.goal, end: nil)
+        if home.joining != nil {
+            try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: queue.path)
+            await home.accept()
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: queue.path)
+            check(home.floors.count == 2 && sync.queue.count == 2 && home.floors[1].note != nil, "both parts are there when the joined one cannot be written")
+        }
+
         // MARK: No room on the phone
+        await home.throwAway()
+        home = HouseInHand(sync: sync)
+        try await home.add(entrance, end: nil)
+        next = home.next(.up)!
+        try await home.add(upper, next.goal, end: nil)
         let there = home.floors.map(\.file)
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: queue.path)
         do {

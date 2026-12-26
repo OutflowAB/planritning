@@ -34,6 +34,7 @@ struct ResultView: View {
     let onEditAddress: () -> Void
     let onSend: () -> Void
     let onNextFloor: () -> Void
+    let onNextRoom: () -> Void
     let onSignIn: () -> Void
     let onNewScan: () -> Void
 
@@ -125,6 +126,11 @@ struct ResultView: View {
         .frame(maxWidth: .infinity, minHeight: 28)
     }
 
+    @ViewBuilder private var more: some View {
+        Button("En våning till", action: onNextFloor).lineLimit(1)
+        Button("Ett rum till", action: onNextRoom).lineLimit(1)
+    }
+
     @ViewBuilder private var buttons: some View {
         VStack(spacing: 12) {
             if sending == .needsLogin {
@@ -139,7 +145,12 @@ struct ResultView: View {
                 Button(action: onNewScan) { Label("Skanna nästa bostad", systemImage: "viewfinder") }
                     .buttonStyle(.ritbyMain)
             } else {
-                Button("En våning till", action: onNextFloor).buttonStyle(.ritbyQuiet)
+                // On top of each other when the text is large.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { more }
+                    VStack(spacing: 12) { more }
+                }
+                .buttonStyle(.ritbyQuiet)
                 Button(action: onSend) { Label("Skicka till kontoret", systemImage: "arrow.up") }
                     .buttonStyle(.ritbyMain)
                 Button("Ny skanning", action: onNewScan)

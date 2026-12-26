@@ -116,11 +116,14 @@ final class HouseInHand {
 
     /// Where one is going.
     struct Goal {
-        let way: House.Way
+        /// Up or down the stairs. Nil for more of the same floor.
+        var way: House.Way?
         let level: Int
+        /// The sheet that the new part belongs on.
+        var onto: HomeInHand?
     }
 
-    /// On the way to another floor.
+    /// On the way to another floor, or to more of one that is here.
     struct Next {
         let house: HouseInHand
         let goal: Goal
@@ -131,10 +134,21 @@ final class HouseInHand {
     /// Nil when there are no more to give.
     func next(_ way: House.Way) -> Next? {
         guard let from = inFront?.level, let level = house.level(way, from: from) else { return nil }
-        // The floors are compared with each other from now on, so they lie along the page as the web will lay them.
+        prepare()
+        return Next(house: self, goal: Goal(way: way, level: level))
+    }
+
+    /// "Ett rum till", on the floor that lies in front.
+    func nextRoom() -> Next? {
+        guard let inFront else { return nil }
+        prepare()
+        return Next(house: self, goal: Goal(level: inFront.level, onto: inFront))
+    }
+
+    /// The scans are compared with each other from now on, so they lie along the page as the web will lay them.
+    private func prepare() {
         for floor in floors { floor.steps.lay { $0.moved(FloorTurn.square) } }
         Task { await tell() }
-        return Next(house: self, goal: Goal(way: way, level: level))
     }
 
     /// "Klar". When this is done everything is on the phone's disk, or nothing of it is and it can be tried again. A walk up or down
@@ -147,9 +161,9 @@ final class HouseInHand {
         let stay = floors.filter { floor in !old.contains { $0 === floor } }
         let known = stay.filter { $0.part == nil }.map { (level: $0.level, plan: $0.steps.now.asScanned.scan) }
         let plans = scan.plans, went = scan.floors.count
-        let (asked, way) = (goal?.level ?? House.entrance, goal?.way)
+        let (asked, way, isMore) = (goal?.level ?? House.entrance, goal?.way, goal?.onto != nil)
         let (levels, isAgain, turn) = await Task.detached {
-            let (levels, isAgain) = House.places(of: plans, began: scan.began, known: known, asked: asked, going: way)
+            let (levels, isAgain) = House.places(of: plans, began: scan.began, known: isMore ? [] : known, asked: asked, going: way)
             // One turn for all that was seen in one walk.
             let new = levels.indices.filter { !isAgain[$0] }.map { (level: levels[$0], plan: plans[$0]) }
             return (levels, isAgain, FloorTurn.find(new, beside: known))
@@ -184,7 +198,7 @@ final class HouseInHand {
         floors = stay + new.enumerated().map { place, index in
             HomeInHand(
                 file: files[place], sheet: sheets[place], level: levels[index], part: labels[place].part,
-                height: scan.facts[index].height, end: end, note: note(of: scan, turn),
+                height: scan.facts[index].height, end: end, note: note(of: scan, isMore ? nil : turn),
                 shared: Self.toShare(sheets[place], scan.floors[index].room), sync: sync
             )
         }
@@ -197,6 +211,71 @@ final class HouseInHand {
             await sync.discard(floor.file)
         }
         if !isAlone { await tell() }
+        if let onto = goal?.onto, let part = floors.first(where: { files.contains($0.file) && $0.level == asked }) { await fit(part, on: onto) }
+    }
+
+    // MARK: Two parts of the same floor
+
+    /// Where a new part may lie on the sheet it belongs on. Both have a sheet of their own until somebody has said that it is right.
+    struct Joining {
+        let first, second: HomeInHand
+        /// The likeliest first. Never empty.
+        let places: [ScanJoin.Place]
+        private(set) var index = 0
+        private(set) var joined: SheetPlan.Joined
+
+        init(_ first: HomeInHand, _ second: HomeInHand, _ places: [ScanJoin.Place]) {
+            (self.first, self.second, self.places) = (first, second, places)
+            joined = first.steps.now.joined(with: second.steps.now, at: places[0])
+        }
+
+        mutating func tryNext() {
+            index = (index + 1) % places.count
+            joined = first.steps.now.joined(with: second.steps.now, at: places[index])
+        }
+    }
+    private(set) var joining: Joining?
+
+    /// The sheet that a part of the same floor belongs on.
+    func whole(of part: HomeInHand) -> HomeInHand? {
+        part.part == nil ? nil : floors.first { $0.level == part.level && ($0.part ?? 1) < (part.part ?? 1) }
+    }
+
+    /// When it cannot be seen where it belongs it stays beside the other, and that is said.
+    func fit(_ second: HomeInHand, on first: HomeInHand) async {
+        let (new, old) = (second.steps.now, first.steps.now)
+        let places = await Task.detached { old.places(of: new) }.value
+        shown = second.id
+        if places.isEmpty { second.say("Det syns inte var den hör hemma. Den ligger på ett eget blad.") } else { joining = Joining(first, second, places) }
+    }
+
+    func tryNextPlace() { joining?.tryNext() }
+    func keepApart() { joining = nil }
+
+    /// "Ja". The joined sheet is on the disk before the two parts are let go.
+    func accept() async {
+        guard let joining, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        let (first, second) = (joining.first, joining.second), sheet = joining.joined.sheet
+        // RoomPlan's own data is of one scan and not of two, so none goes along. What the first one lacked may be what was scanned now.
+        guard let file = try? await sync.keep(scan: sheet.jsonData(), roomPlan: nil, name: address, label: label(of: first), isPartial: second.end != nil) else {
+            self.joining = nil
+            return second.say("Telefonen är full. Delarna ligger kvar på varsitt blad.")
+        }
+        let whole = HomeInHand(
+            file: file, sheet: sheet, level: first.level, part: first.part, height: first.facts.height ?? second.facts.height, end: second.end,
+            shared: Self.toShare(sheet), sync: sync
+        )
+        told[file] = label(of: first)
+        floors = floors.filter { $0 !== first && $0 !== second } + [whole]
+        order()
+        (self.joining, shown, walked) = (nil, whole.id, nil)
+        for part in [first, second] {
+            (part.isThrown, told[part.file]) = (true, nil)
+            await sync.discard(part.file)
+        }
+        await tell()
     }
 
     private func note(of scan: ScannedStoreys, _ turn: FloorTurn?) -> String? {

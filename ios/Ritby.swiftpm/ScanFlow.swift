@@ -17,8 +17,8 @@ struct ScanFlow: View {
     private enum Phase {
         case scanning
         case finished(HouseInHand)
-        /// On the way to another floor of the same home.
-        case going(HouseInHand)
+        /// On the way to another floor of the same home, or to more of the same floor.
+        case going(HouseInHand, toRoom: Bool)
         /// The room is scanned, but there was no room for it on the phone.
         case unsaved(CapturedRoom)
         case failed(ScanEnd)
@@ -72,12 +72,28 @@ struct ScanFlow: View {
             case .scanning:
                 camera
             case .finished(let house):
-                NavigationStack { result(house) }
-            case .going(let house):
                 NavigationStack {
-                    NextFloorView(house: house, onStart: scanMore)
-                        .background { RitbyGround() }
-                        .toolbar { close { phase = .finished(house) } }
+                    if let joining = house.joining {
+                        JoinView(house: house, joining: joining)
+                            .background { RitbyGround() }
+                            .toolbar { close(house.keepApart) }
+                    } else {
+                        result(house)
+                    }
+                }
+            case .going(let house, let toRoom):
+                NavigationStack {
+                    Group {
+                        if toRoom {
+                            RitbyMessage(
+                                title: "Ett rum till", message: "Börja i ett rum som redan är med. Gå sedan vidare till det nya.", action: "Fortsätt skanna"
+                            ) { if let next = house.nextRoom() { scanMore(next) } }
+                        } else {
+                            NextFloorView(house: house, onStart: scanMore)
+                        }
+                    }
+                    .background { RitbyGround() }
+                    .toolbar { close { phase = .finished(house) } }
                 }
             case .unsaved(let room):
                 message(
@@ -202,7 +218,8 @@ struct ScanFlow: View {
             sending: sending,
             onEditAddress: { isEditingAddress = true },
             onSend: { send(house) },
-            onNextFloor: { withCamera { phase = .going(house) } },
+            onNextFloor: { withCamera { phase = .going(house, toRoom: false) } },
+            onNextRoom: { withCamera { phase = .going(house, toRoom: true) } },
             onSignIn: { isSigningIn = true },
             onNewScan: scanAgain
         )

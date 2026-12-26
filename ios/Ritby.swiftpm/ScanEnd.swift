@@ -11,7 +11,7 @@ nonisolated enum ScanEnd: Equatable {
     /// Under the plan, when there is one.
     var words: String {
         switch self {
-        case .tooLarge: "Skanningen blev för stor. Det som hann skannas är med."
+        case .tooLarge: "Skanningen blev för stor. Ta resten med Ett\u{a0}rum\u{a0}till."
         case .tooHot: "Telefonen blev för varm. Det som hann skannas är med."
         case .lostItsPlace: "Telefonen tappade bort var den var. Det som hann skannas är med."
         case .leftTheApp: "Skanningen avslutades när du lämnade Ritby. Det som hann skannas är med."

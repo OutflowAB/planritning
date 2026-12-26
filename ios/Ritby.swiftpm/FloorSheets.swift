@@ -103,6 +103,9 @@ struct FloorSheets<Sheet: View>: View {
             }
         }
         Button("Vrid", systemImage: "rotate.right") { floor.turn() }
+        if let whole = house.whole(of: floor) {
+            Button("Sätt ihop med \(house.name(of: whole) ?? "")", systemImage: "square.on.square") { change { await $0.fit($1, on: whole) } }
+        }
         if let other = house.otherWay {
             Button(other.words, systemImage: "square.stack") { change { house, _ in await house.divide(other.cut) } }
         }
@@ -132,14 +135,14 @@ struct NextFloorView: View {
     var body: some View {
         RitbyPage {
             Spacer()
-            if let next {
-                Image(systemName: next.goal.way.sign)
+            if let next, let way = next.goal.way {
+                Image(systemName: way.sign)
                     .font(.system(size: 64, weight: .light))
                     .foregroundStyle(Color.ritbySignal)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, 18)
                     .accessibilityHidden(true)
-                RitbyHeading(next.goal.way.words)
+                RitbyHeading(way.words)
                 Text("Gå dit. Starta när du är framme.")
                     .foregroundStyle(Color.ritbySoft)
                     .frame(maxWidth: .infinity, alignment: .leading)
