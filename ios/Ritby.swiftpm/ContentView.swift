@@ -68,6 +68,7 @@ struct ContentView: View {
         .alert(WebAccess.closedWords, isPresented: $isClosed) { Button("OK") {} }
         // Old drawings that were being drawn when the app was left.
         .onChange(of: scenePhase, initial: true) { if scenePhase == .active { workspace.redraws.goOn() } }
+        .task(id: "\(scenePhase) \(sync.login == nil)") { if scenePhase == .active { await workspace.logo.refresh() } }
         // The web has just answered, so the network is back.
         .onChange(of: sync.inStep) { if sync.inStep != nil { workspace.redraws.goOn() } }
         .onChange(of: sync.scans) { workspace.library.hearScans() }
@@ -75,8 +76,11 @@ struct ContentView: View {
         .onChange(of: sync.login == nil) { _, isOut in
             guard isOut else { return }
             workspace.library.forget()
+            workspace.logo.forget()
             WebPageView.forget()
         }
+        // Outermost, so that the pages over the tabs have it too.
+        .environment(\.officeLogo, workspace.logo.faces)
     }
 
     private func start() {

@@ -44,11 +44,22 @@ extension Color {
 struct PaperFace: View {
     /// How wide the paper is on the page. The shadow of a small one is small.
     var wide = 340.0
+    @Environment(\.isForPrint) private var isForPrint
 
     var body: some View {
         RoundedRectangle(cornerRadius: max(1.5, wide * 0.012))
-            .fill(Color.ritbyPaper)
+            .fill(isForPrint ? Color.white : .ritbyPaper)
             .shadow(color: .black.opacity(0.5), radius: wide * 0.05, y: wide * 0.053)
+    }
+}
+
+private struct ForPrintKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// The sheet is drawn for a file, where the paper is white.
+    var isForPrint: Bool {
+        get { self[ForPrintKey.self] }
+        set { self[ForPrintKey.self] = newValue }
     }
 }
 

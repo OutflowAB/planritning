@@ -69,17 +69,17 @@ nonisolated enum PlanFile {
     }
 
     /// A scan as this phone draws it, on white for a file and otherwise on the paper it has on the page.
-    @MainActor static func drawn(_ scan: Outbox.Waiting, address: String?, office: String?, isWhite: Bool) -> UIImage? {
+    @MainActor static func drawn(_ scan: Outbox.Waiting, address: String?, office: String?, logo: OfficeLogo.Faces?, isWhite: Bool) -> UIImage? {
         let (wide, high) = (340.0, 340 / PlanSheet.shape)
-        let sheet = PlanSheet(home: .of(scan), address: address ?? "", office: office, comesUp: false).frame(width: wide, height: high)
+        let sheet = PlanSheet(home: .of(scan), address: address ?? "", office: office, comesUp: false)
+            .environment(\.officeLogo, logo)
+            .environment(\.isForPrint, isWhite)
+            .frame(width: wide, height: high)
         let renderer = ImageRenderer(content: Group {
             if isWhite {
-                // A little larger than the page, which keeps the paper's round corners outside. The last layer makes the
-                // paper's own colour white, and leaves the ink as it is.
+                // A little larger than the page, which keeps the paper's round corners outside.
                 sheet.scaleEffect(1.03)
                     .frame(width: wide, height: high)
-                    .overlay { Color(red: 0.051, green: 0.055, blue: 0.071).blendMode(.colorDodge) }
-                    .compositingGroup()
                     .clipped()
             } else {
                 sheet
@@ -99,15 +99,15 @@ nonisolated extension Plan {
 
 extension Library {
     /// The sheet for a page that is open, to be looked at closely. Nil when it is not to be had just now.
-    func largeSheet(of plan: Plan, office: String?) async -> UIImage? {
-        if let scan = plan.drawing { return PlanFile.drawn(scan, address: plan.address, office: office, isWhite: false) }
+    func largeSheet(of plan: Plan, office: String?, logo: OfficeLogo.Faces?) async -> UIImage? {
+        if let scan = plan.drawing { return PlanFile.drawn(scan, address: plan.address, office: office, logo: logo, isWhite: false) }
         guard let data = await picture(plan.sheet) else { return nil }
         return await PlanFile.unpacked(data)
     }
 
     /// The sheet to give away, as sharp as it is.
-    fileprivate func wholeSheet(of plan: Plan, office: String?) async -> UIImage? {
-        if let scan = plan.drawing { return PlanFile.drawn(scan, address: plan.address, office: office, isWhite: true) }
+    fileprivate func wholeSheet(of plan: Plan, office: String?, logo: OfficeLogo.Faces?) async -> UIImage? {
+        if let scan = plan.drawing { return PlanFile.drawn(scan, address: plan.address, office: office, logo: logo, isWhite: true) }
         return await picture(plan.sheet).flatMap(UIImage.init(data:))
     }
 }
@@ -135,7 +135,7 @@ final class Sharing {
         func name(_ floor: Plan) -> String { [title, home.name(of: floor)].compactMap(\.self).joined(separator: ", ") }
         var sheets: [(title: String, sheet: UIImage)] = []
         for floor in floors {
-            guard let sheet = await workspace.library.wholeSheet(of: floor, office: workspace.sync.office) else { throw URLError(.notConnectedToInternet) }
+            guard let sheet = await workspace.library.wholeSheet(of: floor, office: workspace.sync.office, logo: workspace.logo.faces) else { throw URLError(.notConnectedToInternet) }
             sheets.append((name(floor), sheet))
         }
         open(try await PlanFile.files(of: sheets, as: kind, title: floors.count == 1 ? name(floors[0]) : title))

@@ -6,6 +6,7 @@ struct AccountView: View {
     let onSignIn: () -> Void
     let onOpenWeb: (WebPlace) -> Void
     @State private var asksToSignOut = false
+    @Environment(\.officeLogo) private var logo
 
     private var sync: Sync { workspace.sync }
 
@@ -21,13 +22,17 @@ struct AccountView: View {
                 } else {
                     Section {
                         HStack(spacing: 14) {
-                            RitbyTile(size: 48)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(sync.office ?? "Ritby").fontWeight(.medium)
+                            if logo == nil { RitbyTile(size: 48) }
+                            VStack(alignment: .leading, spacing: logo == nil ? 3 : 12) {
+                                if let logo {
+                                    LogoInBox(picture: logo.onDark, wide: 220, high: 44).accessibilityLabel(sync.office ?? "Ritby")
+                                } else {
+                                    Text(sync.office ?? "Ritby").fontWeight(.medium)
+                                }
                                 if !sync.email.isEmpty { Text(sync.email).font(.subheadline).foregroundStyle(Color.ritbySoft) }
                             }
                         }
-                        .padding(.vertical, 6)
+                        .padding(.vertical, logo == nil ? 6 : 10)
                         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                         .accessibilityElement(children: .combine)
                         LabeledContent(inStep) { if sync.waiting == 0, let time = sync.inStep { Text(When.words(for: time)) } }

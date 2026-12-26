@@ -156,7 +156,7 @@ struct PlanView: View {
         // This phone draws it itself, and not while the page is on its way up.
         if plan.drawing != nil { try? await Task.sleep(for: .milliseconds(500)) }
         while !Task.isCancelled {
-            if let sheet = await library.largeSheet(of: plan, office: workspace.sync.office) {
+            if let sheet = await library.largeSheet(of: plan, office: workspace.sync.office, logo: workspace.logo.faces) {
                 guard !Task.isCancelled else { return }
                 isWaiting = false
                 // The floors beside it are kept, and no more: a sheet takes a lot of the phone's memory.

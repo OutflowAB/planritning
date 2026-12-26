@@ -131,7 +131,7 @@ struct ComparePage: View {
         .preferredColorScheme(.dark)
         .task {
             while !Task.isCancelled, after == nil || before == nil {
-                if after == nil { after = await workspace.library.largeSheet(of: plan, office: workspace.sync.office) }
+                if after == nil { after = await workspace.library.largeSheet(of: plan, office: workspace.sync.office, logo: workspace.logo.faces) }
                 if before == nil, let data = await workspace.library.original(of: plan) { before = await PlanFile.unpacked(data) }
                 isWaiting = after == nil || before == nil
                 if isWaiting { try? await Task.sleep(for: .seconds(6)) }

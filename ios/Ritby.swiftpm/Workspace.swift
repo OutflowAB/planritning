@@ -14,9 +14,14 @@ final class Workspace {
     let redraws: Redraws
     /// The paper that is on its way to its place among the plans.
     let landing = Landing()
+    let logo: OfficeLogo
 
-    init(sync: Sync, redrawsFolder: URL = Redraws.usualFolder, kept: UserDefaults = .standard, plans: KeptPlans = KeptPlans()) {
+    init(
+        sync: Sync, redrawsFolder: URL = Redraws.usualFolder, kept: UserDefaults = .standard, plans: KeptPlans = KeptPlans(),
+        logo: OfficeLogo? = nil
+    ) {
         self.sync = sync
+        self.logo = logo ?? OfficeLogo(sync: sync)
         access = WebAccess(sync: sync, kept: kept)
         library = Library(sync: sync, access: access, kept: plans)
         redraws = Redraws(access: access, library: library, folder: redrawsFolder, kept: kept)

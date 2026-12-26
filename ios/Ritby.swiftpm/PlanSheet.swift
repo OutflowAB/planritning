@@ -14,6 +14,7 @@ struct PlanSheet: View {
     var comesUp = true
 
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @Environment(\.officeLogo) private var logo
     /// 0 is a home on the table, 1 a plan on its paper.
     @State private var lying = 0.0
     @State private var turned = 70.0
@@ -102,7 +103,10 @@ struct PlanSheet: View {
                 written(wide)
             }
             Spacer(minLength: 0)
-            if let office {
+            if let logo {
+                LogoInBox(picture: logo.onLight, wide: wide * 0.3, high: wide * 0.1, alignment: .bottomTrailing)
+                    .accessibilityLabel(office ?? "")
+            } else if let office {
                 Text(office)
                     .font(.system(size: wide * 0.036, weight: .medium))
                     .foregroundStyle(Self.ink)

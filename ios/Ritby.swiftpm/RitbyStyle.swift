@@ -140,28 +140,28 @@ struct RitbyHeading: View {
     }
 }
 
-/// Whose app it is, at the top of a page: the mark, the name, and under it when the phone was last in step.
+/// Whose app it is, at the top of a page: the mark, and the office's logo, or its name for as long as there is no logo.
 struct RitbyHeader<Aside: View>: View {
     var name = "Ritby"
-    var says: String? = nil
     @ViewBuilder var aside: Aside
+    @Environment(\.officeLogo) private var logo
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
             RitbyTile()
-            VStack(alignment: .leading, spacing: 1) {
-                Text(name)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(Color.ritbyInk)
-                if let says {
-                    Text(says)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.ritbySoft)
-                        .contentTransition(.opacity)
+            Group {
+                if let logo {
+                    LogoInBox(picture: logo.onDark, wide: 170, high: 30)
+                } else {
+                    Text(name)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(Color.ritbyInk)
+                        .lineLimit(1)
                 }
             }
-            .lineLimit(1)
-            .accessibilityElement(children: .combine)
+            .accessibilityElement()
+            .accessibilityLabel(name)
+            .accessibilityAddTraits(.isStaticText)
             Spacer(minLength: 12)
             aside
         }
