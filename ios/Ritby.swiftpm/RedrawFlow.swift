@@ -144,7 +144,8 @@ struct RedrawFlow: View {
             Button("Avbryt", role: .cancel) {}
         } message: { Text("Då blir det ingen ny planritning av den.") }
         .sheet(isPresented: $isWritingAddress) {
-            AddressOfDrawing(address: home?.address ?? "") { written in house.map { redraws.rename($0, to: written.isEmpty ? nil : written) } }
+            // The phone's place is not asked for: a drawing is seldom photographed in the home itself.
+            AddressView(address: home?.address ?? "", near: nil) { written in house.map { redraws.rename($0, to: written.isEmpty ? nil : written) } }
         }
         .sheet(isPresented: $isSigningIn, onDismiss: redraws.goOn) { SignInView(sync: workspace.sync) }
         .sensoryFeedback(Feel.isPoor, trigger: fault) { _, fault in fault != nil }

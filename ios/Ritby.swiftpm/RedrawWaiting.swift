@@ -328,39 +328,3 @@ struct ChoosePages: View {
         .accessibilityAddTraits(order == nil ? [] : .isSelected)
     }
 }
-
-/// The address of a drawing. It is seldom made in the home itself, so the phone's place is asked about only when somebody wants it.
-struct AddressOfDrawing: View {
-    let address: String
-    let onDone: (String) -> Void
-
-    @State private var finder = AddressFinder()
-    @State private var isLooking = false
-    @State private var isLost = false
-
-    var body: some View {
-        AddressView(address: finder.suggestion ?? address, near: finder.place, onDone: onDone)
-            // What has been found is written in the field, and is put right there.
-            .id(finder.suggestion)
-            .safeAreaInset(edge: .bottom) {
-                Button(action: look) {
-                    Label(isLost ? "Ingen adress hittades här" : isLooking ? "Letar efter adressen" : "Använd adressen där ni är", systemImage: "location")
-                }
-                .buttonStyle(.ritbyWords)
-                .disabled(isLooking || isLost)
-                .opacity(finder.suggestion == nil ? 1 : 0)
-                .padding(.horizontal, 26)
-            }
-            .onDisappear { finder.end() }
-    }
-
-    private func look() {
-        isLooking = true
-        Task {
-            await finder.begin()
-            try? await Task.sleep(for: .seconds(8))
-            finder.end()
-            (isLooking, isLost) = (false, finder.suggestion == nil)
-        }
-    }
-}

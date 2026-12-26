@@ -20,7 +20,6 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     init(workspace: Workspace) { _workspace = State(initialValue: workspace) }
-    init(sync: Sync) { self.init(workspace: Workspace(sync: sync)) }
 
     private var sync: Sync { workspace.sync }
 
@@ -110,6 +109,8 @@ struct ContentView: View {
     }
 
     private func goOnAfterSignIn() {
+        // There is nothing more to do under Konto. Whoever has signed in there is about to scan.
+        if sync.login != nil, place == .account { place = .scan }
         guard let wanted = afterSignIn else { return }
         afterSignIn = nil
         if sync.login != nil { redraw(wanted) }

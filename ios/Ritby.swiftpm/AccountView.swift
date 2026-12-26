@@ -69,7 +69,11 @@ struct AccountView: View {
         .tint(Color.ritbyInk)
         .task(id: sync.login) { await workspace.library.refreshCredits() }
         .confirmationDialog("Vill du logga ut?", isPresented: $asksToSignOut, titleVisibility: .visible) {
-            Button("Logga ut", role: .destructive) { Task { await sync.signOut() } }
+            Button("Logga ut", role: .destructive) {
+                // Whoever signs in next is asked for themselves. It is also how one takes back what one has allowed.
+                UserDefaults.standard.removeObject(forKey: RedrawFlow.isAllowedKey)
+                Task { await sync.signOut() }
+            }
             Button("Avbryt", role: .cancel) {}
         } message: {
             if !sync.queue.isEmpty { Text("Det som inte har hunnit synkas ligger kvar i telefonen.") }
