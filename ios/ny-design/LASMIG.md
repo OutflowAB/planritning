@@ -6,36 +6,50 @@ Börja här. Det som gäller skanningen står i [SKANNING.md](SKANNING.md).
 
 ![Sidorna](bilder.jpg)
 
+**Hur stort det är:** drygt 60 commits och 110 filer. Appen har gått från 1 000 till 17 400 rader Swift, och proven är 3 700 rader till. Läs inte allt. Kör appen först, läs sedan `RoomCaptureScreen`, `ScanParts`, `ScanFlow` och `ScanWalk`, i den ordningen, och därefter det du undrar över. `895cf01` är en halvfärdig commit där listan, omritningen och webbens sidor ligger ihop. Läs dem hellre som de är nu.
+
 ## Så är den tänkt
 
 Det man gör ute i en bostad ligger först: skanna, och fota en gammal ritning. Allt annat som webben kan finns också, men längre bak.
 
-- **Skanna.** Ett tryck till kameran. En liten plan växer medan man går. När man är klar ligger planen på sitt ark med adressen på. Där svarar man på vad som finns bakom glaset, ritar en balkong, och lägger till en våning eller ett rum. **Spara**, och den lägger sig bland de andra. Den finns på webben i samma stund, eller så fort det finns nät. Ingen behöver skicka något.
+- **Skanna.** Ett tryck till kameran. En liten plan växer medan man går. När man är klar ligger planen på sitt ark med adressen på. Där svarar man på vad som finns bakom glaset, ritar en balkong, och lägger till en våning eller ett rum. **Spara**, och den lägger sig bland de andra. Den finns på webben i samma stund, eller så fort det finns nät.
 - **Planritningar.** Allt kontoret har, både det som skannats och det som ritats om, med det nyaste först. Dela som PDF eller bild, byt adress, bläddra mellan våningar, jämför med den gamla, redigera, ta bort.
 - **Konto.** Kontorets logga, om allt är synkat, credits kvar, och vägen till mallen, kontoret och telefonerna.
-- **En gammal ritning** fotas i appen, eller väljs bland bilder och filer. Telefonen hittar pappret, rätar upp det och säger till innan bilden skickas om den är suddig, mörk, sned eller avklippt. "Använd ändå" finns alltid. Flera våningar blir ett hus. Medan den ritas går det att stänga appen.
+- **En gammal ritning** fotas i appen, eller väljs bland bilder och filer. Telefonen hittar pappret, rätar upp det och säger till innan bilden skickas om den är suddig, mörk, sned eller avklippt. "Använd ändå" finns alltid. Medan den ritas går det att stänga appen.
 
-### En iPhone utan LiDAR
+**En iPhone utan LiDAR** får samma app, men första fliken heter **Ny** och handlar om gamla ritningar. Där finns ingen knapp som slutar i ett nej. Telefonen frågas på ett enda ställe, `Workspace.onThisPhone()` i `RitbySetup.swift`.
 
-Den får samma app, men första fliken heter **Ny** och handlar om gamla ritningar. Där finns ingen knapp som slutar i ett nej. Kollegornas skanningar, godkännandet, delningen och kontot är som på en Pro. Telefonen frågas på ett enda ställe, `Workspace.onThisPhone()` i `RitbySetup.swift`.
+## Det här var ditt
 
-## Orört
+**Orört:** `RoomPlanExport.swift`, `ScanPlan.swift`, `MeshSummary.swift`, `ScanFiles.swift`, `WebAppClient.swift`, bundle-id, team, versionsnummer och länkflaggan.
 
-Skanningen är din. `RoomPlanExport.swift`, `ScanPlan.swift`, `MeshSummary.swift`, `ScanFiles.swift` och `WebAppClient.swift` är som du lämnade dem. `RoomCaptureScreen.swift` har fått tre små tillägg med tomma standardvärden, så ditt eget anrop fungerar oförändrat. De står i SKANNING.md. Bundle-id, team, versionsnummer och länkflaggan är också orörda.
+**Ändrat eller borta**, jämfört med `main`:
 
-## Vad som har ändrats sedan du sist såg grenen
+| Fil | Vad som hände | Varför |
+| --- | --- | --- |
+| `RoomCaptureScreen.swift` | Fyra små tillägg. Anropet på `main` ger samma skanning som förut. | Se SKANNING.md. |
+| `ContentView.swift` | Omskriven. Den har de tre flikarna. Kameran och det som följer ligger i `ScanFlow.swift`. | Det finns mer än en sida nu. |
+| `ScannerApp.swift` | Omskriven. Sidorna delar en `Workspace`, och kön vaknar med appen. | En sparad skanning ska gå iväg av sig själv. |
+| `SendToWebAppView.swift` | Borttagen. `ResultView.swift` har **Spara**, `Outbox.swift` och `Sync.swift` skickar, `SignInView.swift` loggar in. | Ingen ska behöva skicka, eller logga in för varje skanning. |
+| `PlanPreview.swift` | Borttagen. `HomeModel.swift` och `HomeDrawing.swift` ritar planen. | Hela hörn, möbler och samma linjer som på webben. |
+| `Package.swift` | Texten i frågan om kameran. | Kameran tar också gamla ritningar och läser inloggningskoden. |
+| `Info.plist` | Språket svenska, texterna för platsen och för **Spara bild**, och 120 bilder i sekunden. | iOS kräver texterna. Utan språket skriver iOS "Cancel" bland våra svenska ord. |
+| `PrivacyInfo.xcprivacy` | Fyra rader till: Environment Scanning, Precise Location, Photos or Videos och Device ID. | Skanningen, den föreslagna adressen, bilderna av gamla ritningar och telefonens eget id skickas till webben. |
 
-Grenen på GitHub stod på `82903bd`. Sedan dess:
+## Var resten finns
 
-- Skanningen har fått åtta delar: inget försvinner om den avbryts, rum och yta under planen, en rad innan bostaden blir för stor eller telefonen för varm, lampa, planen som växer, glas och balkonger, flera våningar och ett rum till. Varje del är en commit, och de som syns medan man skannar eller på arket går att stänga av i `ScanParts.swift`. SKANNING.md har resten.
-- `ScansView.swift` är borta. Listan är nu `PlansView.swift`, och en plan öppnas i `PlanView.swift`.
-- `ScanFlow.swift`, `ResultView.swift` och `StartView.swift` är omgjorda: "Skicka till kontoret" heter nu **Spara**.
-- `Outbox.swift`, `Sync.swift` och `RitbyAPI.swift` skiljer på en skanning som är sparad och en som bara är klar. En klar skanning som ingen har sparat ligger kvar på första sidan.
-- Omritningen är ny: `RedrawFlow`, `RedrawWaiting`, `ReviewView`, `Redraws` och `Paper…`-filerna. Gränserna för en bra bild ligger samlade i `PaperLimits.swift`.
-- `Workspace.swift` håller ihop allt som sidorna delar. `OfficeAPI.swift` är webbens vägar för planer och omritning.
-- Webbens sidor för mallen, kontoret, telefonerna och ritverktyget öppnas i appen med `WebPageView.swift` och `WebPagePart.swift`.
-- `Moments.swift` har alla rörelser och all känsla i handen på ett ställe. Den som har slagit på Minska rörelse får lugna övergångar.
-- `OfficeLogo.swift` hämtar kontorets logga från `/api/app/v1/logo` och lägger den på arket, på första sidan och i Konto.
+- `Workspace.swift` håller ihop allt som sidorna delar. `Library.swift` är listan, `PlansView.swift` visar den och `PlanView.swift` en plan.
+- `Outbox.swift` är kön på disken, `Sync.swift` skickar den, `RitbyAPI.swift` och `OfficeAPI.swift` är webbens vägar.
+- Omritningen är `Redraws.swift` med sidorna `RedrawFlow`, `RedrawWaiting` och `ReviewView`. `PaperCheck.swift` bedömer bilden, med gränserna i `PaperLimits.swift`.
+- `WebPageView.swift` och `WebPagePart.swift` visar webbens sidor för mallen, kontoret, telefonerna och ritverktyget.
+- `Moments.swift` har de stora rörelserna och det mesta av känslan i handen. Några små ligger kvar vid sin knapp. Den som har slagit på Minska rörelse får lugna övergångar.
+
+## Vad som gäller för det som är sparat
+
+- En klar skanning ligger på disken innan någon har tryckt på något. Den går till det kontor som var inloggat när den skannades. Loggar ett annat in står det "Hör till ett annat kontor", och den ligger kvar. (Dagens webb säger inte vilket kontor det är. Där går den som förut.)
+- En gammal ritning skickas aldrig innan man har sagt ja till det. Svaret gäller ett kontor och tas tillbaka när man loggar ut.
+- Tappas nätet mitt i en omritning frågar appen webben om den blev klar i stället för att rita en gång till. Omritningar kostar credits.
+- När man loggar ut försvinner kontorets planer, loggan och alla delade filer ur telefonen. Det som väntar på att skickas ligger kvar. Installeras appen om är man utloggad.
 
 ## Titta på den
 
@@ -45,7 +59,7 @@ git switch app-ny-design
 open ios/Ritby.swiftpm
 ```
 
-Kör den på din iPhone som vanligt. Varje commit är en del för sig.
+Kör den på din iPhone som vanligt. `ios/checks.sh` kör femton prov av logiken på din Mac, utan telefon och utan server: kön, inloggningen, omritningen (`RedrawCheck`), bedömningen av bilden (`PictureCheck`) och hela skanningen.
 
 ## Vad webben behöver
 
@@ -56,24 +70,25 @@ Kör den på din iPhone som vanligt. Varje commit är en del för sig.
 | Färdiga planritningar i listan | ja | ja |
 | Flera våningar som ett hem på kontoret | nej, en plan för varje våning | ja |
 | Balkonger på kontorets blad | nej, bara i telefonen och i skanningen | ja |
+| Logga in med en kod | nej, med e-post | ja |
 | Mallen, kontoret, telefonerna och ritverktyget | nej, raderna syns inte | ja |
 | Kontorets logga och credits | nej, namnet står där i stället | ja |
 
-Nya webben ligger inte ute än. `POST /api/app/v1/session` växlar telefonens egen inloggning mot en kaka som gäller i en timme, så att den når samma vägar som webbläsaren. Den finns i nya webben. Når appen den inte säger den det med ord och visar skanningarna som vanligt.
+Nya webben ligger inte ute än, och dess gren finns inte på GitHub. Går det inte att nå den nya webben säger appen det, och skanningarna visas som vanligt. Vägarna och felkoderna står i [app-synk.md](app-synk.md).
 
 ## Prova på en iPhone med LiDAR
 
 Appen är byggd och klickad igenom på en Mac, med en låtsaskamera och en låtsaswebb. Den har aldrig körts på en iPhone. Det här behöver alltså en människa se.
 
-**Skanningen.** Proven för de åtta delarna står i SKANNING.md, med de viktigaste först. Det här är resten:
+**Skanningen.** Proven för delarna står i SKANNING.md, med de viktigaste först. Det här är resten:
 
 - [ ] Första gången kommer frågan om platsen och sedan om kameran. Säg nej till kameran en gång: du ska få en väg till Inställningar.
 - [ ] Skanningen startar, stoppar och startar om som förut, också efter **Skanna om**.
 - [ ] Skanna ett helt hem utan att röra skärmen. Den ska inte slockna.
-- [ ] Adressen stämmer inomhus. Gränserna är `sureOfNumber` och `sureOfStreet` i `AddressFinder.swift`.
 - [ ] Tryck på **Klar** och döda appen när arket syns. Skanningen ska ligga på första sidan: "… är inte sparad än".
 - [ ] **Spara** i flygplansläge. Planen ligger i listan med "Väntar på nät". Stäng appen, slå på nätet, öppna den: planen går iväg av sig själv, en gång.
 - [ ] Tryck på **Spara** och lås telefonen direkt. Den ska komma fram ändå.
+- [ ] Installera grenen ovanpå en tidigare version som har osända skanningar. De ligger bland planritningarna och går iväg.
 
 **En gammal ritning**
 
@@ -85,26 +100,30 @@ Appen är byggd och klickad igenom på en Mac, med en låtsaskamera och en låts
 **Fingrar och känsla**
 
 - [ ] Nyp, dubbeltryck och dra i en plan. Bläddra mellan våningar när planen är förstorad.
+- [ ] Dra i sidled på en ny plan med två våningar: nästa våning kommer. Dra uppåt: hemmet reser sig.
 - [ ] Dra i ljuset mellan den gamla och den nya ritningen.
 - [ ] Håll fingret på en plan i listan: menyn. Dela till Mail, AirDrop och **Spara bild**.
-- [ ] När appen öppnas reser sig hemmet på första sidan. När en skanning är klar kommer arket upp under hemmet, som lägger sig ner och blir planen. Båda ska gå jämnt hela vägen.
-- [ ] Det känns i handen när arket landar, när en bild är dålig och när något är godkänt. Rörelserna är jämna.
-- [ ] Rubriken, sökfältet och bladen under Planritningar börjar i samma linje.
+- [ ] När appen öppnas reser sig hemmet på första sidan. När en skanning är klar lägger det sig ner och blir planen. Båda ska gå jämnt.
+- [ ] Det känns i handen när arket landar, när en bild är dålig och när något är godkänt.
 - [ ] Glaset på iOS 26, och samma sidor på en iPhone med iOS 17 eller 18.
-- [ ] Stor text i Inställningar, VoiceOver och Minska rörelse.
+- [ ] Stor text i Inställningar, VoiceOver och Minska rörelse, också på planens sida efter en skanning.
 
-**Inloggning och webbens sidor**
+**Inloggning**
 
-- [ ] Logga in med e-post, logga ut, och logga in med koden från Skannare på webben.
-- [ ] När du loggar ut är kontorets planer borta ur telefonen, och frågan om AI-tjänsten kommer igen nästa gång.
-- [ ] Öppna **Er mall** från Konto: tangentbordet, filfältet för loggan och svep tillbaka. Rulla ner: krysset och namnet högst upp ska synas mot de vita bladen. Öppna **Redigera** på en plan.
+- [ ] Logga in med e-post och logga ut. Kontorets planer är borta ur telefonen, och frågan om AI-tjänsten kommer igen nästa gång.
+
+**När nya webben ligger ute**
+
+- [ ] Logga in med koden från Skannare på webben.
+- [ ] Öppna **Er mall** från Konto: tangentbordet, filfältet för loggan och svep tillbaka. Rulla ner: krysset och namnet högst upp ska synas mot de vita bladen.
+- [ ] Öppna **Redigera** på en plan.
+- [ ] Skanna två våningar med en balkong och spara. På kontoret är det ett hem med två våningar, och balkongen är med.
 
 ## Prova på en iPhone utan LiDAR
 
 En vanlig iPhone, till exempel 13, 14, 15 eller 16 utan Pro.
 
-- [ ] Första fliken heter **Ny**, och ingenstans finns det en knapp för att skanna.
-- [ ] Appen frågar aldrig om platsen.
+- [ ] Första fliken heter **Ny**, och ingenstans finns det en knapp för att skanna. Appen frågar aldrig om platsen.
 - [ ] Dra i ljuset på pappret på första sidan.
 - [ ] **Fota ritningen** öppnar kameran. **Välj bild eller PDF** öppnar bilder eller filer direkt, och stängs väljaren är man tillbaka på första sidan.
 - [ ] En kollegas skanning syns under Planritningar, öppnas och går att dela.
@@ -114,10 +133,10 @@ En vanlig iPhone, till exempel 13, 14, 15 eller 16 utan Pro.
 ## Innan den går till Apple
 
 - Versionsnumret i `Package.swift` väljer du.
-- App Privacy och texten till granskaren ligger i `ios/APP_PRIVACY_AND_REVIEW.md`. Nytt är bilderna av gamla ritningar och vägen för en granskare utan Pro.
+- App Privacy har fyra nya rader: **Environment Scanning**, **Precise Location**, **Photos or Videos** och **Device ID**. Svaren och texten till granskaren ligger i `ios/APP_PRIVACY_AND_REVIEW.md`. Precise Location står där för att den föreslagna adressen följer med skanningen. Med `address = false` i `ScanParts.swift` behövs den inte.
 - Texterna till App Store ligger i `ios/STORE_LISTING.md`. De som ligger ute säger Redraw och behöver bytas, bilderna också.
-- `/integritet` på webben måste säga att ritningar fotas och väljs i appen, och att en AI-tjänst ritar om dem. Den måste vara ute innan appen skickas in.
-- Nya webben och databasändringen `database/2026-12-24-app-devices.sql` ska vara på plats innan uppdateringen släpps.
+- Anton: `/integritet` på webben måste säga att ritningar fotas och väljs i appen och att en AI-tjänst ritar om dem, och vara ute innan appen skickas in. Nya webben säger "en leverantör av AI för bilder" och lämnar ut namnet till den som frågar. Bestäm om företaget ska stå där. Apple vill att det är tydligt vem som får bilderna (5.1.2).
+- Anton: nya webben och databasändringen `database/2026-12-24-app-devices.sql`, som ligger i webbens gren, ska vara på plats innan uppdateringen släpps.
 
 ## När du är nöjd
 

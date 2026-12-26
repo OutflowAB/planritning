@@ -1,6 +1,6 @@
 import Foundation
 
-// The app's side of /api/app/v1, see docs/app-synk.md. Foundation only, so it can be checked on a Mac
+// The app's side of /api/app/v1, see ios/ny-design/app-synk.md. Foundation only, so it can be checked on a Mac
 // like WebAppClient, and `nonisolated` for the same reason.
 
 /// An answer that was a no: the server's own code and words, or ours when it was not the server that answered.
