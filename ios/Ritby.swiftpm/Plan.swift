@@ -90,6 +90,8 @@ nonisolated struct Home: Identifiable, Hashable {
     var address: String? { floors.lazy.compactMap(\.address).first }
     var title: String { address ?? floors[0].title }
     var createdAt: Date { floors.map(\.createdAt).max() ?? .distantPast }
+    /// What the office does not have of it yet. A house is on its way until the last of its floors is there.
+    var waiting: Outbox.Waiting? { floors.first(where: \.isOnItsWay)?.own }
 
     /// "Entréplan", or "Våning 2" when nobody has said what it is called. Nil for a home with one floor and no name for it.
     func name(of floor: Plan) -> String? {

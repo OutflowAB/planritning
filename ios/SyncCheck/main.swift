@@ -662,6 +662,14 @@ do {
     check(drawn[0].floors.map(drawn[0].name) == ["Våning 1", "Våning 3"], "where the floors are counted, one that is gone leaves its number")
     let alone = Home.all(of: [floor(4, "blank-d-g3f9a1c2e77b1-f50-n99")])[0]
     check(alone.name(of: alone.floors[0]) == nil, "a house with one floor is a plan like any other")
+    // Halfway: the entrance floor is at the office, and the one above it waits for the network.
+    let scan = Outbox.Waiting(
+        file: "1766720000000-\(UUID())", name: "Ekvägen 12", sheet: SheetPlan(ScanPlan(walls: [], doors: [], windows: [], openings: [], rooms: [], objects: [])),
+        isPartial: false, isSaved: true, asks: false, label: House.Label(floor: "Övervåning", house: .init(run: "3f9a1c2e77b0", level: 51))
+    )
+    let halfway = Home.all(of: [Plan(scan), floor(8, "blank-a-g3f9a1c2e77b0-f50-n99", "Entréplan")])
+    check(halfway.count == 1 && halfway[0].floors.map(halfway[0].name) == ["Entréplan", "Övervåning"], "the two are one house, with their names")
+    check(halfway[0].waiting?.file == scan.file && scanned[0].waiting == nil, "it is on its way until the last floor is there")
 }
 
 // What went wrong is said in the app's own words.

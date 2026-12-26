@@ -48,7 +48,7 @@ struct PlansView: View {
             Button("Ta bort", role: .destructive) { attempt { for floor in home.floors { try await library.delete(floor) } } }
             Button("Avbryt", role: .cancel) {}
         } message: { home in
-            Text(home.floors[0].isOnItsWay ? "Den finns bara i den här telefonen." : "Den försvinner på kontoret också.")
+            Text(home.floors.allSatisfy(\.isOnItsWay) ? "Den finns bara i den här telefonen." : "Den försvinner på kontoret också.")
         }
         .alert(trouble ?? "", isPresented: Binding { trouble != nil } set: { if !$0 { trouble = nil } }) { Button("OK") {} }
         .task(id: "\(scenePhase) \(sync.login == nil)") {
@@ -239,7 +239,7 @@ private struct HomeTile: View {
     }
 
     private var says: String {
-        if home.floors[0].isOnItsWay, let scan = home.floors[0].own { return workspace.sync.words(for: scan) }
+        if let scan = home.waiting { return workspace.sync.words(for: scan) }
         let time = When.words(for: home.createdAt, withTime: true)
         // "i dag 21.39" stays on one line, also when the two of them need one each.
         return home.floors.count > 1 ? "\(home.floors.count) våningar, \(time.lowercased().replacing(" ", with: "\u{a0}"))" : time
