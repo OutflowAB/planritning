@@ -287,9 +287,36 @@ nonisolated final class Settings: UserDefaults, @unchecked Sendable {
         await home.throwAway()
         home = HouseInHand(sync: sync)
         try await home.add(entrance, end: nil)
-        let next = home.next(.up)!
+        var next = home.next(.up)!
         try await home.add(try made(turned: 45, { $0.room("bathroom", 0, 3.4, 2, 2.6, floor: -1.4) }, { above(&$0, 1.3) }), next.goal, end: nil)
-        check(home.floors.map(\.level) == [50, 51] && home.floors.allSatisfy { $0.part == nil }, "the piece of the entrance floor does not become a sheet: \(home.floors.map(\.level))")
+        check(home.floors.map(\.level) == [50, 50, 51] && home.floors.map(\.part) == [nil, 2, nil], "nothing is thrown away: \(home.floors.map(\.level))")
+        check(home.inFront === home.floors[2] && home.floors[1].note != nil && home.floors[2].note != nil && sync.queue.count == 3, "and it is said, on both")
+        check(home.whole(of: home.floors[1]) === home.floors[0], "it can be put together with the entrance floor")
+        await home.remove(home.floors[1])
+        check(home.floors.map(\.level) == [50, 51] && names(sync) == ["Entréplan", "Övervåning"], "or be taken away: \(names(sync))")
+
+        // A closet that nobody had opened before is not lost with that piece.
+        await home.throwAway()
+        home = HouseInHand(sync: sync)
+        try await home.add(entrance, end: nil)
+        next = home.next(.up)!
+        try await home.add(try made({
+            $0.room("kitchen", 0, 0, 4, 3.4, floor: -1.4)
+            $0.room("unidentified", 2, 3.4, 1, 1.2, floor: -1.4)
+        }, { above(&$0, 1.3) }), next.goal, end: nil)
+        check(home.floors.map(\.level) == [50, 50, 51] && home.floors[1].steps.now.scan.rooms.count == 2, "the closet is on a sheet: \(home.floors.map { ($0.level, $0.steps.now.scan.rooms.count) })")
+
+        // From the upper floor on up to the attic. The upper floor is small and lies as a part of the one below it.
+        await home.throwAway()
+        home = HouseInHand(sync: sync)
+        try await home.add(entrance, end: nil)
+        next = home.next(.up)!
+        let small = try made({ $0.room("kitchen", 0, 0, 4, 3.4, floor: -1.4) }, { $0.room("bedroom", 4, 0, 5, 3.4, floor: 1.3) })
+        try await home.add(small, next.goal, end: nil)
+        check(home.floors.map(\.level) == [50, 50, 51] && home.mayBeApart(home.floors[1]) && !home.mayBeApart(home.floors[2]), "taken for a piece of the entrance floor: \(home.floors.map(\.level))")
+        await home.setApart()
+        check(home.floors.map(\.level) == [50, 51, 52] && home.floors.allSatisfy { $0.part == nil && !home.mayBeApart($0) }, "and it is a floor of its own")
+        check(names(sync) == ["Entréplan", "Plan 2", "Plan 3"] && sync.queue.count == 3, "three floors: \(names(sync))")
         await home.throwAway()
     }
 }

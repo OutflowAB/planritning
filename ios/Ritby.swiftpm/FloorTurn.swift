@@ -137,8 +137,9 @@ nonisolated struct FloorTurn: Equatable {
 }
 
 nonisolated extension House {
-    /// Which floor each plan of a walk is, and whether it is only a piece of a floor that is here already. Somebody who starts the
-    /// scan at the foot of the stairs, and not when they are up, has a piece of the hall with them.
+    /// Which floor each plan of a walk is, and whether it looks like a piece of a floor that is here already. Somebody who starts the
+    /// scan at the foot of the stairs, and not when they are up, has a piece of the hall with them. It is something to say and never to
+    /// act on: a small floor may look like a part of the one below it, and a piece of the hall may have a room that nobody had opened.
     static func places(
         of plans: [ScanPlan], began: Int, known: [(level: Int, plan: ScanPlan)], asked: Int, going way: Way?
     ) -> (levels: [Int], isAgain: [Bool]) {
@@ -151,7 +152,7 @@ nonisolated extension House {
         let isAgain = zip(plans, levels).map { plan, level in
             known.contains { $0.level == level && length(plan) < length($0.plan) / 2 } && isKnown(plan, level)
         }
-        // Never all of it.
+        // Never all of it: something was scanned.
         return (levels, isAgain.contains(false) ? isAgain : isAgain.map { _ in false })
     }
 }

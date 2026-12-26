@@ -39,6 +39,8 @@ final class HouseInHand {
         var files: [HomeInHand.ID]
         var cut: StoreySplit.Cut
         var isSplit, hasOther: Bool
+        /// A part of it was taken for a floor that was there already, and may as well be one of its own.
+        var mayBeApart = false
     }
 
     init(sync: Sync) { self.sync = sync }
@@ -159,38 +161,40 @@ final class HouseInHand {
     /// the stairs gives a sheet for each floor.
     func add(_ room: CapturedRoom, _ goal: Goal? = nil, end: ScanEnd?) async throws { try await add(room, goal, .best, end: end, insteadOf: []) }
 
-    /// Nothing is changed here before the new sheets are safe, and those they come instead of are let go of last.
-    private func add(_ room: CapturedRoom, _ goal: Goal?, _ cut: StoreySplit.Cut, end: ScanEnd?, insteadOf old: [HomeInHand]) async throws {
+    /// Nothing is changed here before the new sheets are safe, and those they come instead of are let go of last. All that was scanned
+    /// gets a sheet. With `isApart` it is not looked for among the floors that are there already.
+    private func add(
+        _ room: CapturedRoom, _ goal: Goal?, _ cut: StoreySplit.Cut, isApart: Bool = false, end: ScanEnd?, insteadOf old: [HomeInHand]
+    ) async throws {
         let scan = await Task.detached { ScannedStoreys(room, cut) }.value
         let stay = floors.filter { floor in !old.contains { $0 === floor } }
         let known = stay.filter { $0.part == nil }.map { (level: $0.level, plan: $0.steps.now.asScanned.scan) }
         let plans = scan.plans, went = scan.floors.count
         let (asked, way, isMore) = (goal?.level ?? House.entrance, goal?.way, goal?.onto != nil)
-        let (levels, isAgain, turn) = await Task.detached {
-            let (levels, isAgain) = House.places(of: plans, began: scan.began, known: isMore ? [] : known, asked: asked, going: way)
+        let (levels, turn) = await Task.detached {
+            let (levels, isAgain) = House.places(of: plans, began: scan.began, known: isMore || isApart ? [] : known, asked: asked, going: way)
             // One turn for all that was seen in one walk.
             let new = levels.indices.filter { !isAgain[$0] }.map { (level: levels[$0], plan: plans[$0]) }
-            return (levels, isAgain, FloorTurn.find(new, beside: known))
+            return (levels, FloorTurn.find(new, beside: known))
         }.value
 
         // A home with one floor is left as it was scanned. Several of them lie along the page, turned as much.
         let isAlone = went == 1 && known.isEmpty
-        let new = levels.indices.filter { !isAgain[$0] }
-        let sheets = new.map { index in
+        let sheets = levels.indices.map { index in
             let grounds = isAlone ? HomeFacts.floors(of: scan.floors[0].room) : scan.surfaces[index]
             let sheet = SheetPlan(isAlone ? scan.floors[0].plan : plans[index], floors: grounds.isEmpty ? nil : grounds)
             return turn.map { turn in sheet.moved { FloorTurn.quarterTurned($0, turn.quarters) } } ?? sheet
         }
         var house = house
         for floor in old where !stay.contains(where: { $0.level == floor.level }) { house.remove(floor.level) }
-        let labels = house.take(new.map { levels[$0] }, among: stay.map(label))
+        let labels = house.take(levels, among: stay.map(label))
 
         var files: [String] = []
         do {
-            for (place, index) in new.enumerated() {
+            for index in levels.indices {
                 files.append(try await sync.keep(
-                    scan: sheets[place].jsonData(), roomPlan: try? JSONEncoder().encode(scan.floors[index].room), name: address,
-                    label: isAlone ? nil : labels[place], isPartial: end != nil
+                    scan: sheets[index].jsonData(), roomPlan: try? JSONEncoder().encode(scan.floors[index].room), name: address,
+                    label: isAlone ? nil : labels[index], isPartial: end != nil
                 ))
             }
         } catch {
@@ -199,17 +203,25 @@ final class HouseInHand {
         }
 
         self.house = house
-        floors = stay + new.enumerated().map { place, index in
+        // Another sheet of a floor that was there already, and nobody has asked for it.
+        let twice = isMore ? [] : levels.indices.filter { labels[$0].part != nil }
+        func name(_ index: Int) -> String { house.shownName(of: levels[index]) ?? "Entréplan" }
+        let note = note(of: scan, isMore ? nil : turn) ?? twice.first.map { "\(name($0)) kom med en gång till, på ett eget blad." }
+        floors = stay + levels.indices.map { index in
             HomeInHand(
-                file: files[place], sheet: sheets[place], level: levels[index], part: labels[place].part,
-                height: scan.facts[index].height, end: end, note: note(of: scan, isMore ? nil : turn),
-                shared: Self.toShare(sheets[place], scan.floors[index].room), sync: sync
+                file: files[index], sheet: sheets[index], level: levels[index], part: labels[index].part, height: scan.facts[index].height, end: end,
+                note: twice.contains(index) ? "Ser ut att vara \(name(index)) igen. Sätt ihop eller ta bort i menyn." : note,
+                shared: Self.toShare(sheets[index], scan.floors[index].room), sync: sync
             )
         }
         if !isAlone { for (file, label) in zip(files, labels) { told[file] = label } }
         order()
         shown = floors.first { files.contains($0.file) && $0.level == asked }?.id ?? files.first
-        walked = Walked(room: room, goal: goal, end: end, files: files, cut: cut, isSplit: went > 1, hasOther: scan.hasOther)
+        let own = House.levels(of: went, began: scan.began, at: asked)
+        walked = Walked(
+            room: room, goal: goal, end: end, files: files, cut: cut, isSplit: went > 1, hasOther: scan.hasOther,
+            mayBeApart: !twice.isEmpty && !own.contains { level in stay.contains { $0.level == level } }
+        )
         for floor in old {
             (floor.isThrown, told[floor.file]) = (true, nil)
             await sync.discard(floor.file)
@@ -293,18 +305,28 @@ final class HouseInHand {
     /// The other way to divide the last walk: what lay on one sheet becomes two floors, or the floors one sheet again. Nil when
     /// there is no other, when something has been said about the sheets, or when the scan has been opened again another day.
     var otherWay: (words: String, cut: StoreySplit.Cut)? {
-        guard let walked, walked.files.allSatisfy({ file in floors.contains { $0.file == file && !$0.steps.canUndo } }) else { return nil }
+        guard let walked, isUntouched else { return nil }
         if walked.isSplit { return ("Lägg ihop våningarna", .whole) }
         if walked.cut == .whole { return ("Dela upp i våningar", .best) }
         return walked.hasOther ? ("Dela upp i våningar", .other) : nil
     }
 
     /// If it cannot be written it stays as it was.
-    func divide(_ cut: StoreySplit.Cut) async {
+    func divide(_ cut: StoreySplit.Cut) async { await again { try await self.add($0.room, $0.goal, cut, end: $0.end, insteadOf: $1) } }
+
+    /// "Det är en egen våning": the last walk may have been to a floor that only looks like the one that was there.
+    func mayBeApart(_ floor: HomeInHand) -> Bool { floor.part != nil && walked?.mayBeApart == true && isUntouched }
+    func setApart() async { await again { try await self.add($0.room, $0.goal, $0.cut, isApart: true, end: $0.end, insteadOf: $1) } }
+
+    /// Nothing has been said yet about the sheets of the last walk.
+    private var isUntouched: Bool { walked.map { $0.files.allSatisfy { file in floors.contains { $0.file == file && !$0.steps.canUndo } } } ?? false }
+
+    /// The last walk once more, with other sheets instead of those it gave.
+    private func again(_ add: (Walked, [HomeInHand]) async throws -> Void) async {
         guard let walked, !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
-        try? await add(walked.room, walked.goal, cut, end: walked.end, insteadOf: floors.filter { walked.files.contains($0.file) })
+        try? await add(walked, floors.filter { walked.files.contains($0.file) })
     }
 
     /// One floor of several.

@@ -106,6 +106,7 @@ struct FloorSheets<Sheet: View>: View {
         if let whole = house.whole(of: floor) {
             Button("Sätt ihop med \(house.name(of: whole) ?? "")", systemImage: "square.on.square") { change { await $0.fit($1, on: whole) } }
         }
+        if house.mayBeApart(floor) { Button("Det är en egen våning", systemImage: "square.stack.3d.up") { change { house, _ in await house.setApart() } } }
         if let other = house.otherWay {
             Button(other.words, systemImage: "square.stack") { change { house, _ in await house.divide(other.cut) } }
         }
