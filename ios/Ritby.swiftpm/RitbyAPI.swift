@@ -95,6 +95,17 @@ nonisolated struct Connection: Decodable {
 }
 
 nonisolated struct RitbyAPI {
+    /// All that the app asks of the web goes through this one. The system keeps nothing of the answers on the disk: they are of people's
+    /// homes, and the pictures that the app keeps itself (`KeptPlans`) go when one signs out. The checks put a web of their own here.
+    nonisolated(unsafe) static var session = makeSession()
+
+    static func makeSession(answeredBy fakes: [AnyClass] = []) -> URLSession {
+        let how = URLSessionConfiguration.default
+        how.urlCache = nil
+        how.protocolClasses = fakes + (how.protocolClasses ?? [])
+        return URLSession(configuration: how)
+    }
+
     var server: URL
     /// The phone's own login. Without it a call carries the cookie from `WebAppClient.login`, as today.
     var token: String?
@@ -272,10 +283,10 @@ nonisolated struct RitbyAPI {
         let answer: (data: Data, response: URLResponse)
         if let file {
             // Read here: a file that has been thrown away would be sent as nothing at all, and nothing is an empty plan.
-            answer = try await URLSession.shared.upload(for: request, from: Data(contentsOf: file))
+            answer = try await Self.session.upload(for: request, from: Data(contentsOf: file))
         } else {
             request.httpBody = body
-            answer = try await URLSession.shared.data(for: request)
+            answer = try await Self.session.data(for: request)
         }
         let response = answer.response as! HTTPURLResponse
         guard (200..<300).contains(response.statusCode) || response.statusCode == 304 else { throw refusal(in: answer.data, response) }
@@ -287,8 +298,6 @@ nonisolated struct RitbyAPI {
         var request = URLRequest(url: URL(string: path, relativeTo: server)!)
         request.httpMethod = method
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        // Pictures may be kept, their addresses change with the plan. Everything else is asked for anew.
-        if !path.contains("/sheet?"), !path.contains("/api/image?") { request.cachePolicy = .reloadIgnoringLocalCacheData }
         return request
     }
 

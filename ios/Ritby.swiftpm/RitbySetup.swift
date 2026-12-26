@@ -77,6 +77,8 @@ extension Sync {
 
 extension Workspace {
     static func onThisPhone() -> Workspace {
+        // From the last time the app was open.
+        Passing.clearAll()
         // The only place where the phone is asked.
         let workspace = Workspace(sync: .onThisPhone(), canScan: RoomCaptureSession.isSupported)
         workspace.redraws.onWorking = TimeToFinish(called: "Rita om ritningar").hold

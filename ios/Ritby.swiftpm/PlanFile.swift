@@ -41,13 +41,9 @@ nonisolated enum PlanFile {
     /// The file is called what the plan is called: that is what whoever gets it sees.
     private static func place(for title: String, _ kind: String) throws -> URL {
         let name = title.replacing(/[\\\/:*?"<>|]+/, with: " ").replacing(/\s+/, with: " ").trimmingCharacters(in: .whitespaces)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder.appending(path: "\(name.isEmpty ? "Planritning" : name).\(kind)")
+        try FileManager.default.createDirectory(at: Passing.shared.folder, withIntermediateDirectories: true)
+        return Passing.shared.folder.appending(path: "\(name.isEmpty ? "Planritning" : name).\(kind)")
     }
-
-    private static let folder = URL.temporaryDirectory.appending(path: "Delas")
-    /// What was shared last time. Whoever got it has it by now.
-    fileprivate static func tidy() { try? FileManager.default.removeItem(at: folder) }
 
     /// A sheet from the web, unpacked away from the page. No larger than what can be seen of it on a phone: it takes the memory of
     /// every one of its points for as long as it is open.
@@ -61,7 +57,8 @@ nonisolated enum PlanFile {
     }
 
     @concurrent fileprivate static func files(of sheets: [(title: String, sheet: UIImage)], as kind: Kind, title: String) async throws -> [URL] {
-        tidy()
+        // What was shared last time. Whoever got it has it by now.
+        Passing.shared.clear()
         switch kind {
         case .pdf: return [try pdf(sheets.map(\.sheet), title: title)]
         case .picture: return try sheets.map { try jpeg($0.sheet, title: $0.title) }

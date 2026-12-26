@@ -348,8 +348,7 @@ extension WebPage: WKNavigationDelegate {
 /// What is fetched goes on to the phone's own share sheet, where it is sent, printed or saved among the files.
 extension WebPage: WKDownloadDelegate {
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
-        let folder = URL.temporaryDirectory.appending(path: "hamtat-\(UUID())")
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        guard let folder = try? Passing.fetched.place() else { return nil }
         let file = folder.appending(path: suggestedFilename)
         files[ObjectIdentifier(download)] = file
         return file

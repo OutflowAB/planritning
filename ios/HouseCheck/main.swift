@@ -121,8 +121,10 @@ nonisolated final class Settings: UserDefaults, @unchecked Sendable {
         check(home.floors.map(\.level) == [50, 52] && home.floors.compactMap(home.name) == ["Entréplan", "Vind"] && home.address == "Ekvägen 6", "opened again with both floors")
         try await home.save()
         check(sync.queue.count == 2 && sync.queue.allSatisfy(\.isSaved), "all of them are sent")
+        let shared = home.floors.flatMap(\.shared)
+        check(!shared.isEmpty && shared.allSatisfy { FileManager.default.fileExists(atPath: $0.path) }, "with files to share by hand")
         await home.throwAway()
-        check(sync.queue.isEmpty, "all of them are thrown away")
+        check(sync.queue.isEmpty && !shared.contains { FileManager.default.fileExists(atPath: $0.path) }, "all of them are thrown away, also what was to be shared")
 
         // It is closed in the middle of the second floor.
         if ScanParts.drafts {

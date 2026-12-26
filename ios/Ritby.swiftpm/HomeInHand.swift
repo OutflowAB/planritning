@@ -26,8 +26,8 @@ final class HomeInHand: Identifiable {
     private(set) var note: String?
     /// To share by hand.
     let shared: [URL]
-    /// Thrown away. From then on nothing more is written about it.
-    var isThrown = false
+    /// Thrown away. From then on nothing more is written about it, and nothing is left to share.
+    var isThrown = false { didSet { if isThrown { for file in shared { try? FileManager.default.removeItem(at: file) } } } }
 
     @ObservationIgnored private let sync: Sync
 

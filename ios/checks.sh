@@ -25,7 +25,7 @@ room=($app -parse-as-library -target arm64-apple-ios17.0-macabi -sdk $sdk -Fsyst
 sheet=($A/{ScanParts,ScanPlan,HomeModel,HomeFacts,FloorEdges,HalfFloor,WalledRooms,SheetPlan,UnseenWalls,Balconies,WalkedOut,SheetOnPage}.swift)
 floors=($A/{House,Storeys,FloorTurn}.swift)
 join=($A/{ScanJoin,ScanJoinMerge,SheetJoin}.swift)
-queue=($sheet $floors $A/{WebAppClient,RitbyAPI,OfficeAPI,Outbox,Sync,Keychain,PairingLink}.swift)
+queue=($sheet $floors $A/{WebAppClient,RitbyAPI,OfficeAPI,Outbox,Sync,Keychain,PairingLink,Passing}.swift)
 
 check ScanPlanCheck $A/{ScanPlan,MeshSummary}.swift
 check HomeModelCheck $A/{ScanPlan,HomeModel,AddressParts}.swift

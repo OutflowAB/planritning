@@ -489,8 +489,7 @@ nonisolated enum PaperSource: Sendable {
                 found.append(.data(data))
                 continue
             }
-            let copy = URL.temporaryDirectory.appending(path: "\(UUID()).pdf")
-            guard (try? data.write(to: copy)) != nil else { continue }
+            guard let copy = try? Passing.papers.place().appending(path: "ritning.pdf"), (try? data.write(to: copy)) != nil else { continue }
             found += PaperPicture.numbers(of: copy).map { .page(copy, $0) }
         }
         return found

@@ -1,8 +1,7 @@
 import Foundation
 
 // Checks how the app sends and keeps in step, against a pretend web in this process: no network, no phone, no Xcode.
-//   swiftc -swift-version 6 -default-isolation MainActor ios/Ritby.swiftpm/{ScanPlan,WebAppClient,RitbyAPI,OfficeAPI,Outbox,Sync,Keychain,PairingLink,HomeModel}.swift \
-//     ios/SyncCheck/main.swift -o /tmp/sync-check && /tmp/sync-check
+//   ios/checks.sh SyncCheck
 
 func check(_ condition: Bool, _ message: String, line: Int = #line) {
     if !condition {
@@ -67,7 +66,7 @@ nonisolated final class Web: URLProtocol, @unchecked Sendable {
     }
 }
 
-URLProtocol.registerClass(Web.self)
+RitbyAPI.session = RitbyAPI.makeSession(answeredBy: [Web.self])
 
 nonisolated func scanJSON(_ id: Int, _ name: String) -> String {
     #"{"id":\#(id),"name":"\#(name)","title":"\#(name)","sentAt":"2026-12-25T10:00:00Z","isChanged":false,"isSaved":false,"isMine":true,"canDelete":true,"thumb":"/t?v=1","sheet":"/s?v=1"}"#
@@ -664,8 +663,13 @@ do {
     phone.kept.set("a@b.se", forKey: "webAppEmail")
     let sync = phone.open()
     check(sync.login?.server == sync.server && sync.email == "a@b.se", "no signing in again")
+    // A scan to share by hand, and the pages of a file somebody picked.
+    let files = try [Passing.scans, .papers].map { try $0.place().appending(path: "ritning") }
+    for file in files { try Data("en bostad".utf8).write(to: file) }
     await sync.signOut()
     check(sync.login == nil && phone.open().login == nil, "and signed out is signed out")
+    check(files.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) }, "with nothing left of anybody's home")
+    check(RitbyAPI.session.configuration.urlCache == nil, "nor anything that the system has kept of the web's answers")
 }
 
 // In version 1.0 everybody wrote the web's address. What was written wrong there cannot be seen in this one, so it does not count.

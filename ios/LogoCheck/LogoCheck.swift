@@ -2,11 +2,7 @@ import SwiftUI
 import UIKit
 
 // Checks that the office's own logo is fetched, kept on the phone and taken away with the login, against a pretend web in this process.
-// It reads pictures as the phone does, so it is built for the Mac Catalyst that comes with the Mac's tools:
-//   sdk=$(xcrun --show-sdk-path); swiftc -swift-version 6 -default-isolation MainActor -parse-as-library -target arm64-apple-ios17.0-macabi -sdk $sdk \
-//     -Fsystem $sdk/System/iOSSupport/System/Library/Frameworks -I $sdk/System/iOSSupport/usr/lib/swift -L $sdk/System/iOSSupport/usr/lib/swift \
-//     ios/Ritby.swiftpm/{ScanPlan,WebAppClient,RitbyAPI,OfficeAPI,Outbox,Sync,Keychain,PairingLink,HomeModel,OfficeLogo}.swift \
-//     ios/LogoCheck/LogoCheck.swift -o /tmp/logo-check && /tmp/logo-check
+// It reads pictures as the phone does, so it is built for the Mac Catalyst that comes with the Mac's tools: ios/checks.sh LogoCheck
 
 /// Answers instead of the web.
 nonisolated final class Web: URLProtocol, @unchecked Sendable {
@@ -52,7 +48,7 @@ nonisolated final class Web: URLProtocol, @unchecked Sendable {
     }
 
     static func main() async {
-        URLProtocol.registerClass(Web.self)
+        RitbyAPI.session = RitbyAPI.makeSession(answeredBy: [Web.self])
         // With a space in it, as in the phone's "Application Support".
         let place = URL.temporaryDirectory.appending(path: "logo check \(UUID())")
         let folder = place.appending(path: "Logga"), id = "logo-check-\(UUID())"

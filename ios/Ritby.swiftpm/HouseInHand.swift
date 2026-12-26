@@ -68,9 +68,8 @@ final class HouseInHand {
     /// To share by hand. Each in a folder of its own, for two scans from the same minute have the same name. It is no matter if there
     /// is no room for them.
     private static func toShare(_ sheet: SheetPlan, _ room: CapturedRoom? = nil) -> [URL] {
-        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let folder = try Passing.scans.place()
             if let files = room.flatMap({ try? ScanFiles(room: $0) }) {
                 return try [files.plan, files.roomPlan].map { file in
                     let place = folder.appending(path: file.lastPathComponent)

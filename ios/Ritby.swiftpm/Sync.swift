@@ -107,7 +107,7 @@ final class Sync {
     func signIn(email: String, password: String) async throws {
         let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
         let server = server
-        try await WebAppClient(baseURL: server, session: .shared).login(email: email, password: password)
+        try await WebAppClient(baseURL: server, session: RitbyAPI.session).login(email: email, password: password)
         self.email = email
         kept.set(email, forKey: Key.email)
         do {
@@ -136,6 +136,7 @@ final class Sync {
         if let api, api.token != nil { try? await api.disconnect() }
         let cookies = HTTPCookieStorage.shared
         cookies.cookies(for: login?.server ?? server)?.forEach(cookies.deleteCookie)
+        Passing.clearAll()
         call(nil)
         use(nil)
     }
