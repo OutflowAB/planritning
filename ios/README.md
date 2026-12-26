@@ -88,9 +88,10 @@ swiftc -swift-version 6 ios/Ritby.swiftpm/{ScanPlan,HomeModel,AddressParts}.swif
   med webben. De provas mot en låtsaswebb, utan nät och utan telefon:
 
 ```bash
-swiftc -swift-version 6 -default-isolation MainActor \
-  ios/Ritby.swiftpm/{ScanPlan,WebAppClient,RitbyAPI,Outbox,Sync,Keychain,PairingLink,HomeModel}.swift \
-  ios/SyncCheck/main.swift -o /tmp/sync-check && /tmp/sync-check
+ios/checks.sh SyncCheck
 ```
+
+`ios/checks.sh` utan namn kör alla prov som går utan telefon. Vad som är nytt i skanningen, och vad som ska provas på
+en riktig iPhone, står i `ios/ny-design/SKANNING.md`.
 
 Formatet beskrivs i `lib/floorplan/scan-import.ts`.
