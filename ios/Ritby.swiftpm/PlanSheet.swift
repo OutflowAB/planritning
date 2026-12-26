@@ -20,6 +20,8 @@ struct PlanSheet: View {
     var onEditAddress: (() -> Void)? = nil
     /// False where the plan has been seen already, as in the list.
     var comesUp = true
+    /// Pulled at, the home gets up. Not where a finger goes from one floor to the next: the two would fight over it.
+    var canGetUp = true
 
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @Environment(\.officeLogo) private var logo
@@ -45,7 +47,7 @@ struct PlanSheet: View {
                 }
                     .padding(EdgeInsets(top: wide * 0.13, leading: wide * 0.11, bottom: wide * 0.05, trailing: wide * 0.11))
                     .contentShape(Rectangle())
-                    .gesture(getsUp, including: comesUp && !reducesMotion ? .all : .subviews)
+                    .gesture(getsUp, including: canGetUp && comesUp && !reducesMotion ? .all : .subviews)
                 foot(wide)
                     .padding(EdgeInsets(top: 0, leading: wide * 0.09, bottom: wide * 0.075, trailing: wide * 0.09))
                     // Written when the paper is there to write on.

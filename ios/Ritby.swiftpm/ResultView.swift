@@ -28,7 +28,8 @@ struct ResultView: View {
             FloorSheets(house: house, isOpen: isOpen) { floor in
                 PlanSheet(
                     page: SheetOnPage(floor.steps.now), steps: Bindable(floor).steps, isOpen: isOpen && floor === house.inFront,
-                    isOnTheGround: floor.level <= House.entrance, address: address, isGuess: isGuess, office: office, onEditAddress: onEditAddress
+                    isOnTheGround: floor.level <= House.entrance, address: address, isGuess: isGuess, office: office, onEditAddress: onEditAddress,
+                    canGetUp: house.floors.count == 1
                 )
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if floor === house.inFront { paper = $0 } }
             }

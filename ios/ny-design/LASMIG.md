@@ -54,7 +54,7 @@ Kör den på din iPhone som vanligt. Varje commit är en del för sig.
 | Skanna och spara | ja | ja |
 | Fota en gammal ritning | ja | ja |
 | Färdiga planritningar i listan | ja | ja |
-| Flera våningar som ett hem i listan | nej, en plan för varje våning | ja |
+| Flera våningar som ett hem på kontoret | nej, en plan för varje våning | ja |
 | Balkonger på kontorets blad | nej, bara i telefonen och i skanningen | ja |
 | Mallen, kontoret, telefonerna och ritverktyget | nej, raderna syns inte | ja |
 | Kontorets logga och credits | nej, namnet står där i stället | ja |

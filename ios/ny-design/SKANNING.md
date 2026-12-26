@@ -82,6 +82,7 @@ Börja med de tre första. Fungerar de inte som det står är det gränserna i k
 | Skanna tills telefonen är varm. | Raden om värmen kommer innan RoomPlan stannar. |
 | Tänd lampan i ett mörkt rum och tryck på Klar. | Lampan släcks. Se också att skanningen inte störs när den tänds. |
 | Skanna två våningar var för sig med "En våning till". | Övervåningen ligger åt samma håll som entréplanet. Annars finns "Vrid" i menyn under namnet. |
+| Dra i sidled med fingret på ritningen när det finns två våningar. | Nästa våning kommer fram. Med en våning reser sig hemmet när man drar uppåt. |
 | Håll telefonen lodrätt när du börjar, och en annan gång på snedden. | Planen ligger rakt båda gångerna. |
 | Starta på balkongen eller på gården och gå in. | Planen går att använda, och det som är utomhus räknas inte som rum. |
 | Installera den här ovanpå en tidigare version av grenen som har osända skanningar. | De ligger bland planritningarna och går iväg av sig själva. |
