@@ -49,6 +49,8 @@ nonisolated struct ScannedStoreys: Sendable {
             // RoomPlan's own data did not let itself be taken apart. Everything is there, on one sheet, and that is said.
             (began, doubts, hasOther) = (0, split.isSplit ? [.anotherFloor] : split.doubts, !split.isSplit && split.hasOther)
         }
+        // Nothing is offered that is switched off.
+        hasOther = hasOther && ScanParts.floors
     }
 
     var isSplit: Bool { floors.count > 1 }

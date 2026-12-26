@@ -75,7 +75,9 @@ for look in 1...80 {
     grown = next
 }
 check(moves <= 7, "\(moves) moves")
-check(grown!.missing.count == 2 && grown!.words == "Där det är streckat syns ingen vägg. Är det glas säger du det efteråt.", "two sides of the floor have no wall")
+check(grown!.missing.count == 2, "two sides of the floor have no wall")
+// It is asked about afterwards only where that is switched on.
+check(grown!.words == "Där det är streckat syns ingen vägg." + (ScanParts.glass ? " Är det glas säger du det efteråt." : ""), "what is said: \(grown!.words ?? "-")")
 
 // RoomPlan does not say which edges it has seen: then it is a matter of how sure it is.
 scan = LiveScan(walls: [seen(p(0, 0), p(4, 0), tellsEdges: false, ends: false), seen(p(0, 0), p(0, 4), tellsEdges: false, ends: false, isSure: false)])

@@ -198,7 +198,7 @@ nonisolated struct LivePlan: Equatable, Sendable {
 
     /// Under the large paper.
     var words: String? {
-        if !missing.isEmpty { return "Där det är streckat syns ingen vägg. Är det glas säger du det efteråt." }
+        if !missing.isEmpty { return "Där det är streckat syns ingen vägg.\(ScanParts.glass ? " Är det glas säger du det efteråt." : "")" }
         if !begun.isEmpty { return "Tunna väggar är inte sedda hela vägen." }
         return nil
     }

@@ -38,4 +38,6 @@ expect(said(1, heat: { _ in .serious }, battery: 0.05), ["0:hotPhone", "12:-"], 
 var limits = ScanLimits()
 check(limits.notice(after: 3600, heat: .serious, area: nil, battery: nil) == .hotPhone, "said")
 check(limits.notice(after: 10, heat: .serious, area: nil, battery: nil) == nil, "gone when the time is another")
+// Nothing is said about what is switched off.
+for notice in [ScanLimits.Notice.largeHome, .longScan] { check(notice.words.hasSuffix(ScanParts.anotherRoom ? "så tar du resten sedan." : "rummet är färdigt."), notice.words) }
 print("ScanLimitsCheck: OK")

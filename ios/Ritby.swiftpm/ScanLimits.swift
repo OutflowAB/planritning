@@ -26,12 +26,14 @@ nonisolated struct ScanLimits {
 
         var words: String {
             switch self {
-            case .largeHome: "Stor bostad. Tryck på Klar när rummet är färdigt, så tar du resten sedan."
-            case .longScan: "Du har skannat länge. Tryck på Klar när rummet är färdigt, så tar du resten sedan."
+            case .largeHome: "Stor bostad. Tryck på Klar när rummet är färdigt\(Self.rest)."
+            case .longScan: "Du har skannat länge. Tryck på Klar när rummet är färdigt\(Self.rest)."
             case .hotPhone: "Telefonen är varm. Gör klart rummet och tryck på Klar."
             case .lowBattery: "Lite batteri kvar. Ladda gärna först."
             }
         }
+        /// "Ett rum till" is where one goes on.
+        private static var rest: String { ScanParts.anotherRoom ? ", så tar du resten sedan" : "" }
     }
 
     private var hasAskedBattery = false
