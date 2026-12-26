@@ -109,6 +109,8 @@ nonisolated struct RitbyAPI {
     var server: URL
     /// The phone's own login. Without it a call carries the cookie from `WebAppClient.login`, as today.
     var token: String?
+    /// Told of the system's own question for each call, for whoever wants to see how much of it has gone.
+    var onTask: (@Sendable (URLSessionTask) -> Void)?
 
     func me() async throws -> Me {
         try decode(await call("GET", "/api/app/v1/me"))
@@ -283,14 +285,21 @@ nonisolated struct RitbyAPI {
         let answer: (data: Data, response: URLResponse)
         if let file {
             // Read here: a file that has been thrown away would be sent as nothing at all, and nothing is an empty plan.
-            answer = try await Self.session.upload(for: request, from: Data(contentsOf: file))
+            answer = try await Self.session.upload(for: request, from: Data(contentsOf: file), delegate: followed)
         } else {
             request.httpBody = body
-            answer = try await Self.session.data(for: request)
+            answer = try await Self.session.data(for: request, delegate: followed)
         }
         let response = answer.response as! HTTPURLResponse
         guard (200..<300).contains(response.statusCode) || response.statusCode == 304 else { throw refusal(in: answer.data, response) }
         return (answer.data, response)
+    }
+
+    var followed: (any URLSessionTaskDelegate)? { onTask.map(Followed.init) }
+    private nonisolated final class Followed: NSObject, URLSessionTaskDelegate {
+        private let tells: @Sendable (URLSessionTask) -> Void
+        init(_ tells: @escaping @Sendable (URLSessionTask) -> Void) { self.tells = tells }
+        func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) { tells(task) }
     }
 
     func request(_ method: String, _ path: String) -> URLRequest {

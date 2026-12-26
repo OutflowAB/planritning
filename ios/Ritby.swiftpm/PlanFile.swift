@@ -88,12 +88,6 @@ nonisolated enum PlanFile {
     }
 }
 
-nonisolated extension Plan {
-    /// The scan itself, for as long as nobody has changed it at the office. Then this phone draws the plan, with its rooms and its
-    /// address: the web's picture of a scan has neither until somebody has finished it there.
-    var drawing: Outbox.Waiting? { isFinished || isBegun ? nil : own }
-}
-
 extension Library {
     /// The sheet for a page that is open, to be looked at closely. Nil when it is not to be had just now.
     func largeSheet(of plan: Plan, office: String?, logo: OfficeLogo.Faces?) async -> UIImage? {

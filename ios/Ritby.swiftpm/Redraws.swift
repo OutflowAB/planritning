@@ -318,8 +318,7 @@ final class Redraws {
         // Stored first, by itself: it is by its number that the plan is found, should the answer be lost.
         var original = floor.originalId
         if original == nil {
-            sending.follow("/api/upload")
-            original = try await access.ask { try await $0.storeOriginal(picture) }
+            original = try await access.ask { try await sending.followed($0).storeOriginal(picture) }
             change(floor.id) { $0.originalId = original }
         }
         while growing.contains(house.id) { try await Task.sleep(for: .milliseconds(200)) }
@@ -327,15 +326,17 @@ final class Redraws {
         if let first = next()?.1, first.id != floor.id { return }
         // It may have been given floors since, or been thrown away.
         guard let original, let house = self.house(with: floor.id), let floor = self.floor(floor.id) else { return }
-        sending.follow("/api/convert")
 
         let since = Date.now
         // Written before the web is asked, also for when the app is closed in the middle.
         change(floor.id) { $0.step = .drawing(since: since) }
+        // The web has begun, whatever becomes of the line after that. Then it is never asked again.
+        var isHeard = false
         do {
             try await access.ask { api in
-                for try await one in api.draw(picture, original: original, group: house.group(of: floor), comment: floor.comment, address: house.address, note: floor.note) {
-                    if sent != nil { sending.end() }
+                for try await one in sending.followed(api).draw(picture, original: original, group: house.group(of: floor), comment: floor.comment, address: house.address, note: floor.note) {
+                    if !isHeard { sending.end() }
+                    isHeard = true
                     switch one {
                     case .says(let words): says = words
                     case .failed(let why): change(floor.id) { $0.step = .failed(why) }
@@ -346,15 +347,15 @@ final class Redraws {
                     }
                 }
             }
+        } catch where isHeard {
+            // It draws on, see `look`.
         } catch let failure as APIFailure where !(failure.isUnreadable && failure.status >= 500) {
             // A clear no, before anything was drawn.
             change(floor.id) { $0.step = .waits }
             throw failure
-        } catch let lost as URLError where [.cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .notConnectedToInternet].contains(lost.code) {
-            change(floor.id) { $0.step = .waits }
-            throw lost
         } catch where sending.isUnfinished {
-            // The line was cut before the web had the whole question, so nobody is drawing.
+            // The line was cut before the web had the whole question, so nobody is drawing. What the error is called says nothing: "not
+            // connected to the internet" is also what one hears when the network goes in the middle of the answer.
             change(floor.id) { $0.step = .waits }
             throw error
         } catch {
@@ -414,22 +415,35 @@ final class Redraws {
 private final class Sending {
     private let tells: (Double?) -> Void
     private var watch: Task<Void, Never>?
-    private var question: URLSessionTask?
+    private let question = Question()
+
+    /// Written from wherever the system makes it.
+    private nonisolated final class Question: @unchecked Sendable {
+        private let lock = NSLock()
+        private var made: URLSessionTask?
+        var task: URLSessionTask? {
+            get { lock.withLock { made } }
+            set { lock.withLock { made = newValue } }
+        }
+    }
 
     init(_ tells: @escaping (Double?) -> Void) { self.tells = tells }
 
-    func follow(_ path: String) {
+    /// What is asked with this one next is what is followed.
+    func followed(_ api: RitbyAPI) -> RitbyAPI {
         end()
-        question = nil
+        question.task = nil
         watch = Task {
             while !Task.isCancelled {
-                if question == nil { question = await URLSession.shared.allTasks.last { $0.originalRequest?.url?.path == path } }
-                if let question, question.countOfBytesExpectedToSend > 0 {
-                    tells(Double(question.countOfBytesSent) / Double(question.countOfBytesExpectedToSend))
+                if let task = question.task, task.countOfBytesExpectedToSend > 0 {
+                    tells(Double(task.countOfBytesSent) / Double(task.countOfBytesExpectedToSend))
                 }
                 try? await Task.sleep(for: .milliseconds(250))
             }
         }
+        var api = api
+        api.onTask = { [question] in question.task = $0 }
+        return api
     }
 
     func end() {
@@ -438,7 +452,7 @@ private final class Sending {
     }
 
     /// It is known for certain that a part of it never left the phone.
-    var isUnfinished: Bool { question.map { $0.countOfBytesExpectedToSend > 0 && $0.countOfBytesSent < $0.countOfBytesExpectedToSend } ?? false }
+    var isUnfinished: Bool { question.task.map { $0.countOfBytesSent == 0 || $0.countOfBytesSent < $0.countOfBytesExpectedToSend } ?? true }
 }
 
 nonisolated extension Plan {

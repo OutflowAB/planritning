@@ -196,7 +196,7 @@ nonisolated extension RitbyAPI {
         return AsyncThrowingStream { [question] news in
             let work = Task {
                 do {
-                    let (bytes, response) = try await Self.session.bytes(for: question)
+                    let (bytes, response) = try await Self.session.bytes(for: question, delegate: followed)
                     guard let response = response as? HTTPURLResponse, response.statusCode == 200 else {
                         var words = Data()
                         for try await byte in bytes.prefix(20_000) { words.append(byte) }

@@ -31,6 +31,7 @@ check ScanPlanCheck $A/{ScanPlan,MeshSummary}.swift
 check HomeModelCheck $A/{ScanPlan,HomeModel,AddressParts}.swift
 check SyncCheck $app $queue $A/Plan.swift
 check LogoCheck $room $queue $A/OfficeLogo.swift
+check RedrawCheck $app $queue $A/{Plan,KeptPlans,Library,Redraws}.swift SyncCheck/Web.swift
 check ScanDraftCheck $app $queue $A/ScanDraft.swift
 check ScanWalkCheck $room $queue $join $A/{ScanDraft,ScanEnd,ScanWalk,RoomCaptureScreen,RoomPlanExport,RoomPlanFacts,ScannedStoreys,ScanFiles,HomeInHand,HouseInHand,LivePlan,LivePlanFeed,LivePlanPaper,RitbyStyle,OfficeLogo}.swift
 check LivePlanCheck -O -wmo $app $A/{ScanParts,ScanPlan,HomeModel,LivePlan,FloorEdges}.swift

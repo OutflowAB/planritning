@@ -128,3 +128,9 @@ nonisolated struct Home: Identifiable, Hashable {
         return search.isEmpty || floors.contains { "\($0.title) \($0.floor ?? "") Bild \($0.id)".localizedStandardContains(search) }
     }
 }
+
+nonisolated extension Plan {
+    /// The scan itself, for as long as nobody has changed it at the office. Then this phone draws the plan, with its rooms and its
+    /// address: the web's picture of a scan has neither until somebody has finished it there.
+    var drawing: Outbox.Waiting? { isFinished || isBegun ? nil : own }
+}
