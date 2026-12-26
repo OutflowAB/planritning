@@ -196,7 +196,7 @@ private struct WaitingRow: View {
                 .padding(7)
                 .frame(width: 54, height: 76)
                 .background(Color(red: 0.949, green: 0.945, blue: 0.929), in: RoundedRectangle(cornerRadius: 2))
-            RowWords(title: scan.name ?? "Utan adress", says: says, isLoud: true)
+            RowWords(title: [scan.name ?? "Utan adress", scan.label?.floor].compactMap(\.self).joined(separator: ", "), says: says, isLoud: true)
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)

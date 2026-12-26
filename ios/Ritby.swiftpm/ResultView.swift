@@ -23,18 +23,17 @@ struct ResultView: View {
         }
     }
 
-    @Bindable var hand: HomeInHand
+    let house: HouseInHand
     /// Another question is up, or the scan is on its way.
     var isOpen = true
     var office: String? = nil
     let address: String
     /// The address is what the phone thinks, and nobody has said that it is right.
     let isGuess: Bool
-    /// The scan stopped by itself, so a part of the home may be missing.
-    let end: ScanEnd?
     let sending: Sending
     let onEditAddress: () -> Void
     let onSend: () -> Void
+    let onNextFloor: () -> Void
     let onSignIn: () -> Void
     let onNewScan: () -> Void
 
@@ -45,7 +44,13 @@ struct ResultView: View {
         RitbyPage(top: 0) {
             RitbyHeading(heading)
                 .contentTransition(.opacity)
-            PlanSheet(home: SheetOnPage(hand.steps.now).home, steps: $hand.steps, isOpen: isOpen && !sending.isOnItsWay, address: address, isGuess: isGuess, office: office, onEditAddress: sending.isOnItsWay ? nil : onEditAddress)
+            FloorSheets(house: house, isOpen: !sending.isOnItsWay) { floor in
+                PlanSheet(
+                    home: SheetOnPage(floor.steps.now).home, steps: Bindable(floor).steps, isOpen: isOpen && !sending.isOnItsWay && floor === house.inFront,
+                    isOnTheGround: floor.level <= House.entrance, address: address, isGuess: isGuess, office: office,
+                    onEditAddress: sending.isOnItsWay ? nil : onEditAddress
+                )
+            }
                 .frame(minHeight: 300, maxHeight: .infinity)
                 .padding(EdgeInsets(top: 18, leading: 8, bottom: 20, trailing: 8))
                 .offset(y: isUp || reducesMotion ? 0 : 24)
@@ -98,12 +103,13 @@ struct ResultView: View {
                 .accessibilityElement(children: .combine)
                 .transition(.scale(scale: 0.85).combined(with: .opacity))
             case .ready, .sending:
-                Text(hand.facts.words ?? HomeModel(hand.steps.now.scan).contents)
+                let floor = house.inFront
+                if let floor { Text(floor.facts.words ?? HomeModel(floor.steps.now.scan).contents) }
                 // One thing at a time.
-                if let end {
-                    Text(end.words)
+                if let words = floor?.end?.words ?? floor?.note {
+                    Text(words)
                         .foregroundStyle(Color.ritbySignal)
-                } else if let question = hand.steps.now.question {
+                } else if let question = floor?.steps.now.question {
                     Text(question)
                         .foregroundStyle(Color.ritbySignal)
                 } else if isGuess {
@@ -133,9 +139,12 @@ struct ResultView: View {
                 Button(action: onNewScan) { Label("Skanna nästa bostad", systemImage: "viewfinder") }
                     .buttonStyle(.ritbyMain)
             } else {
+                Button("En våning till", action: onNextFloor).buttonStyle(.ritbyQuiet)
                 Button(action: onSend) { Label("Skicka till kontoret", systemImage: "arrow.up") }
                     .buttonStyle(.ritbyMain)
-                Button("Ny skanning", action: onNewScan).buttonStyle(.ritbyQuiet)
+                Button("Ny skanning", action: onNewScan)
+                    .foregroundStyle(Color.ritbySoft)
+                    .frame(minHeight: 44)
             }
         }
     }

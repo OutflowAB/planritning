@@ -156,8 +156,8 @@ final class Sync {
 
     /// As soon as a scan is finished, before anybody has said what is to become of it. What comes back is what it is
     /// called in `queue` for as long as it is only here.
-    func keep(scan: Data, roomPlan: Data?, name: String?, isPartial: Bool = false) async throws -> String {
-        let file = try await outbox.keep(scan: scan, roomPlan: roomPlan, name: name, isPartial: isPartial)
+    func keep(scan: Data, roomPlan: Data?, name: String?, label: House.Label? = nil, isPartial: Bool = false) async throws -> String {
+        let file = try await outbox.keep(scan: scan, roomPlan: roomPlan, name: name, label: label, isPartial: isPartial)
         await count()
         return file
     }
@@ -176,13 +176,20 @@ final class Sync {
         await count()
     }
 
+    /// Which floor of which house it is, and what that floor is called.
+    func label(_ file: String, _ label: House.Label) async throws {
+        try await outbox.label(file, label)
+        await count()
+    }
+
     /// What has been said about the scan since it was kept.
     func change(_ file: String, scan: Data) async throws {
         try await outbox.change(file, scan: scan)
         await count()
     }
 
-    private func count() async {
+    /// What lies in the queue, as it is now.
+    func count() async {
         let queue = await outbox.waitingScans()
         if self.queue != queue { self.queue = queue }
     }

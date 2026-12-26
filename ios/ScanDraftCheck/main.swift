@@ -53,7 +53,7 @@ if CommandLine.arguments.last == "write" {
 let folder = DraftFolder(folder: drafts)
 var made = 0
 let keeper = DraftKeeper(in: folder, pause: 0.1)
-(keeper.name, keeper.beside) = ("Ekvägen 4", Data("hus".utf8))
+keeper.name = "Ekvägen 4"
 func seen(_ plan: ScanPlan) -> ScanPlan { made += 1; return plan }
 for n in 0..<50 { keeper.saw { seen(home(5, Double(n))) } }
 await wait(60)
@@ -71,16 +71,32 @@ check(await DraftFolder(folder: drafts).leftOvers().first?.draft.floors[0].walls
 
 // What is being scanned is not left over. The next time the app starts it is.
 check(await folder.leftOvers().isEmpty, "the scan that is going on")
-var sync = open(), told: [(String, Data?)] = []
-await sync.keepLeftOvers(from: DraftFolder(folder: drafts)) { told.append(($0[0], $1.beside)) }
+var sync = open()
+await sync.keepLeftOvers(from: DraftFolder(folder: drafts))
 check(files(drafts).isEmpty && sync.queue.count == 1, "one waiting scan and no draft")
 check(sync.queue[0].isPartial && sync.queue[0].isKept && sync.queue[0].name == "Ekvägen 4", "partial, with its address, and it goes nowhere by itself")
-check(told.count == 1 && told[0].0 == sync.queue[0].file && told[0].1 == Data("hus".utf8), "whoever put something beside it gets it back")
+check(sync.queue[0].label == nil, "a home with one floor says nothing about floors")
 // The app was closed between the two steps: the draft is there although the scan already waits.
 await DraftFolder(folder: drafts).write(ScanDraft(floors: [home(8)], name: "Ekvägen 4"), of: UUID())
 sync = open()
 await sync.keepLeftOvers(from: DraftFolder(folder: drafts))
 check(sync.queue.count == 1 && files(drafts).isEmpty, "not twice")
+
+// One more floor of a home was being scanned: it comes back as that floor of the same house, and the other one gets its name.
+let house = House(), ground = try await sync.keep(scan: home(8, 7).jsonData(), roomPlan: nil, name: "Ekvägen 4", label: House(run: house.run).label(of: House.entrance), isPartial: false)
+await DraftFolder(folder: drafts).write(ScanDraft(floors: [home(6)], name: "Ekvägen 4", beside: try JSONEncoder().encode(House.Label.Place(run: house.run, level: 51))), of: UUID())
+sync = open()
+await sync.keepLeftOvers(from: DraftFolder(folder: drafts))
+let both = sync.queue.filter { $0.label?.house.run == house.run }
+check(both.count == 2 && Set(both.compactMap(\.label?.floor)) == ["Entréplan", "Övervåning"], "\(both.map { $0.label?.floor ?? "no name" })")
+check(both.first { $0.file == ground }?.isPartial == false && both.first { $0.file != ground }?.isPartial == true, "only the floor that was cut off is partial")
+// The stairs were in the same scan: two sheets of one house, and one began on the lower.
+await DraftFolder(folder: drafts).write(ScanDraft(floors: [home(9), home(10)], began: 0, name: "Alvägen 2"), of: UUID())
+sync = open()
+await sync.keepLeftOvers(from: DraftFolder(folder: drafts))
+let stairs = sync.queue.filter { $0.name == "Alvägen 2" }.sorted { $0.label!.house.level < $1.label!.house.level }
+check(stairs.map { $0.label?.floor } == ["Entréplan", "Övervåning"] && Set(stairs.map(\.label?.house.run)).count == 1 && stairs.map(\.scan.walls.count) == [9, 10], "two floors that belong together")
+check(files(drafts).isEmpty, "and no draft is left")
 
 // Glass that the scanner saw through is asked about on that sheet as on any other.
 var glass = home(0)

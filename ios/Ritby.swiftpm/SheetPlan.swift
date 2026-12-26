@@ -166,6 +166,9 @@ extension SheetPlan {
         return sheet
     }
 
+    /// Without the walls that nobody has seen. They stand where this scan's own floor ends, and to another scan that is no wall.
+    nonisolated var asScanned: SheetPlan { keeping { unseen.contains($0) ? [] : [(0, length(of: $0))] } }
+
     /// Moved by something that moves a ScanPlan, such as `squaredToThePage` or `FloorTurn.turned`, with what lies outdoors along.
     nonisolated func moved(_ move: (ScanPlan) -> ScanPlan) -> SheetPlan {
         var sheet = self
@@ -201,6 +204,9 @@ nonisolated struct SheetSteps: Equatable {
         before.append(now)
         now = next
     }
+
+    /// Laid another way on the page, which is nothing to undo.
+    mutating func lay(_ move: (SheetPlan) -> SheetPlan) { (now, before) = (move(now), before.map(move)) }
 
     mutating func undo() { if let last = before.popLast() { now = last } }
 }

@@ -23,7 +23,11 @@ final class ScanWalk {
         draft.saw { await Self.floors(of: room) }
     }
 
-    private static func floors(of room: CapturedRoom) async -> (plans: [ScanPlan], began: Int) { ([ScanPlan(capturedRoom: room)], 0) }
+    /// A walk up the stairs is a plan for each floor also in the draft.
+    private static func floors(of room: CapturedRoom) async -> (plans: [ScanPlan], began: Int) {
+        let scan = await Task.detached { ScannedStoreys(room) }.value
+        return scan.isSplit ? (scan.plans, scan.began) : ([ScanPlan(capturedRoom: room)], 0)
+    }
 
     /// About how large the home is so far. Nil until RoomPlan has found a floor.
     var area: Double? {

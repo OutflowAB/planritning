@@ -13,8 +13,7 @@ nonisolated struct ScanDraft: Codable, Equatable {
     var began = 0
     /// The address, as far as it is known.
     var name: String?
-    /// Whatever else belongs with the scan, such as which house and which floor it is. Written and read by whoever began the
-    /// scan; here it is only kept.
+    /// Which house and which floor it is (`House.Label.Place`), when it is one more floor of a home.
     var beside: Data?
 
     /// Seconds. A home is walked in minutes, so ten of them is one wall or two.
@@ -132,13 +131,20 @@ actor DraftFolder {
 extension Sync {
     /// Once, when the app starts. What was left of a scan is put among those that wait, marked partial, and lies there as if it
     /// had just been finished: nothing is sent before somebody has looked at it. The draft is gone only when that is done, so
-    /// it cannot be lost on the way. `then` is told what its floors are called in `queue`, in the draft's order, for whoever put
-    /// something `beside` it.
-    func keepLeftOvers(from drafts: DraftFolder = .onThisPhone, then: ([String], ScanDraft) async -> Void = { _, _ in }) async {
+    /// it cannot be lost on the way. A scan of one more floor comes back to the house it was begun for.
+    func keepLeftOvers(from drafts: DraftFolder = .onThisPhone) async {
         for (id, draft) in await drafts.leftOvers() {
+            // The app has just been started, and the queue may not have been looked at yet.
+            await count()
+            let place = draft.beside.flatMap { try? JSONDecoder().decode(House.Label.Place.self, from: $0) }
+            let others = queue.compactMap(\.label).filter { $0.house.run == place?.run }
+            let known = House.all(of: others).first ?? House(run: place?.run ?? House.newRun(), floors: [])
+            var house = known
+            let labels = house.take(House.levels(of: draft.floors.count, began: draft.began, at: place?.level ?? House.entrance), among: others)
             var files: [String] = []
-            for floor in draft.floors {
-                guard let file = try? await keep(scan: SheetPlan(floor).jsonData(), roomPlan: nil, name: draft.name, isPartial: true) else { break }
+            for (floor, label) in zip(draft.floors, labels) {
+                let isAlone = place == nil && labels.count == 1
+                guard let file = try? await keep(scan: SheetPlan(floor).jsonData(), roomPlan: nil, name: draft.name, label: isAlone ? nil : label, isPartial: true) else { break }
                 // The app was closed between the two steps the last time, so it is there already.
                 let scan = queue.first { $0.file == file }?.scan
                 if let before = queue.first(where: { $0.file != file && !files.contains($0.file) && $0.isPartial && $0.scan == scan }) {
@@ -150,7 +156,11 @@ extension Sync {
             }
             // No room on the phone for all of it: the draft stays, and the rest comes the next time the app starts.
             guard files.count == draft.floors.count else { continue }
-            await then(files, draft)
+            for (level, _) in house.renamed(since: known) {
+                for scan in queue where scan.label?.house == .init(run: house.run, level: level) && scan.label?.part == nil {
+                    try? await label(scan.file, house.label(of: level))
+                }
+            }
             await drafts.end(id)
         }
     }

@@ -58,6 +58,7 @@ struct SheetDrawing: View {
         .accessibilityActions { if isOpen { actions } }
         .sensoryFeedback(.selection, trigger: pull.map { ($0.there.reach(of: $0.side) * 10).rounded() })
         .modifier(SheetQuestions(steps: $steps, asked: $asked, isOnTheGround: isOnTheGround))
+        .preference(key: SheetIsHeld.self, value: isNear)
     }
 
     /// Points round the plan that also belong to it. The paper has more.

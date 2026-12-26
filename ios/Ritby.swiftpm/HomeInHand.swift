@@ -1,12 +1,16 @@
 import Foundation
 import Observation
 
-/// The finished scan while one stands and looks at it. It is on the phone's disk from the moment it is shown, and every change to it
-/// is written there at once.
+/// One floor of the finished scan while one stands and looks at it. It is on the phone's disk from the moment it is shown, and every
+/// change to it is written there at once.
 @Observable
-final class HomeInHand {
+final class HomeInHand: Identifiable {
     /// What the queue calls it.
     let file: String
+    var id: String { file }
+    /// Which floor it is (`House`), and which part of it when it has more than one sheet.
+    var level: Int
+    let part: Int?
     /// The sheet as it is, and as it has been.
     var steps: SheetSteps {
         didSet {
@@ -16,6 +20,10 @@ final class HomeInHand {
         }
     }
     private(set) var facts: HomeFacts
+    /// Why the scan ended, if nobody pressed "Klar".
+    let end: ScanEnd?
+    /// Something to look at before it is sent. It goes when it has been seen to.
+    private(set) var note: String?
     /// To share by hand.
     let shared: [URL]
     /// Thrown away. From then on nothing more is written about it.
@@ -23,10 +31,20 @@ final class HomeInHand {
 
     @ObservationIgnored private let sync: Sync
 
-    init(file: String, sheet: SheetPlan, height: Double?, shared: [URL], sync: Sync) {
-        (self.file, steps, self.shared, self.sync) = (file, SheetSteps(sheet), shared, sync)
+    init(
+        file: String, sheet: SheetPlan, level: Int = House.entrance, part: Int? = nil, height: Double? = nil, end: ScanEnd? = nil, note: String? = nil,
+        shared: [URL] = [], sync: Sync
+    ) {
+        (self.file, self.level, self.part, self.end, self.note) = (file, level, part, end, note)
+        (steps, self.shared, self.sync) = (SheetSteps(sheet), shared, sync)
         facts = Self.facts(of: sheet, height: height)
         share()
+    }
+
+    /// "Vrid", a quarter turn for each press.
+    func turn() {
+        steps.take(steps.now.moved { FloorTurn.quarterTurned($0) })
+        note = nil
     }
 
     private static func facts(of sheet: SheetPlan, height: Double?) -> HomeFacts {

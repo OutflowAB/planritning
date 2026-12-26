@@ -192,19 +192,50 @@ nonisolated struct RitbyAPI {
     }
 
     /// The request for one scan. The files are JSON already, so they are wrapped as they are.
-    static func body(scan: Data, roomPlan: Data?, name: String?, limit: Int = 4_000_000) throws -> Data {
+    static func body(scan: Data, roomPlan: Data?, name: String?, label: House.Label? = nil, limit: Int = 4_000_000) throws -> Data {
         var body = Data(#"{"scan":"#.utf8) + scan
         // Only for looking into a scan that came out wrong, so it stays at home when there is no room for it.
         if let roomPlan, body.count + roomPlan.count + 1000 <= limit { body += Data(#","roomPlan":"#.utf8) + roomPlan }
-        return try self.body(body + Data("}".utf8), named: name)
+        return try self.body(body + Data("}".utf8), Said(name: name, label: label))
     }
 
     /// The same request with another name, or with none. The scan is left as it is, to the last decimal.
     static func body(_ body: Data, named name: String?) throws -> Data {
+        var said = try said(in: body)
+        said.name = name
+        return try self.body(body, said)
+    }
+
+    /// The same request in another place in the house, or with another name for the floor.
+    static func body(_ body: Data, label: House.Label) throws -> Data {
+        var said = try said(in: body)
+        (said.floor, said.house, said.isOwnFloor) = (label.floor, label.house, label.isOwnFloor)
+        return try self.body(body, said)
+    }
+
+    /// What stands before the scan.
+    private nonisolated struct Said: Codable {
+        var name: String?, floor: String?, house: House.Label.Place?, isOwnFloor: Bool?
+
+        init(name: String?, label: House.Label?) { (self.name, floor, house, isOwnFloor) = (name, label?.floor, label?.house, label?.isOwnFloor) }
+    }
+
+    private static func scan(in body: Data) throws -> Range<Data.Index> {
         // A quotation mark inside a name is written \", so this is never found in one.
         guard let scan = body.range(of: Data(#""scan":"#.utf8)) else { throw CocoaError(.fileReadCorruptFile) }
-        let start = try name.map { Data(#"{"name":"#.utf8) + (try JSONEncoder().encode($0)) + Data(",".utf8) } ?? Data("{".utf8)
-        return start + body[scan.lowerBound...]
+        return scan
+    }
+
+    private static func said(in body: Data) throws -> Said {
+        let start = body[..<(try scan(in: body).lowerBound)]
+        return start.last == UInt8(ascii: ",") ? try JSONDecoder().decode(Said.self, from: start.dropLast() + Data("}".utf8)) : Said(name: nil, label: nil)
+    }
+
+    private static func body(_ body: Data, _ said: Said) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let start = try encoder.encode(said).dropLast()
+        return start + Data((start.count > 1 ? "," : "").utf8) + body[(try scan(in: body).lowerBound)...]
     }
 
     /// The same request with the scan changed, by somebody who has said what is on it.
