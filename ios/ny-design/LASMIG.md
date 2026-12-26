@@ -49,12 +49,12 @@ Kör den på din iPhone som vanligt. Varje commit är en del för sig.
 | | Dagens webb | Nya webben |
 |---|---|---|
 | Skanna och spara | ja | ja |
-| Fota en gammal ritning | ja | ja, när `POST /api/app/v1/session` finns |
-| Färdiga planritningar i listan | ja | ja, när `POST /api/app/v1/session` finns |
-| Mallen, kontoret, telefonerna och ritverktyget | nej, raderna syns inte | ja, när `POST /api/app/v1/session` finns |
+| Fota en gammal ritning | ja | ja |
+| Färdiga planritningar i listan | ja | ja |
+| Mallen, kontoret, telefonerna och ritverktyget | nej, raderna syns inte | ja |
 | Kontorets logga och credits | nej, namnet står där i stället | ja |
 
-`POST /api/app/v1/session` växlar telefonens egen inloggning mot en kort kaka, så att den når samma vägar som webbläsaren. Anton ser till att den finns innan appen släpps. Saknas den säger appen det med ord och visar skanningarna som vanligt.
+Nya webben ligger inte ute än. `POST /api/app/v1/session` växlar telefonens egen inloggning mot en kaka som gäller i en timme, så att den når samma vägar som webbläsaren. Den finns i nya webben. Når appen den inte säger den det med ord och visar skanningarna som vanligt.
 
 ## Prova på en iPhone med LiDAR
 
@@ -82,6 +82,7 @@ Appen är byggd och klickad igenom på en Mac, med en låtsaskamera och en låts
 - [ ] Nyp, dubbeltryck och dra i en plan. Bläddra mellan våningar när planen är förstorad.
 - [ ] Dra i ljuset mellan den gamla och den nya ritningen.
 - [ ] Håll fingret på en plan i listan: menyn. Dela till Mail, AirDrop och **Spara bild**.
+- [ ] När appen öppnas reser sig hemmet på första sidan. När en skanning är klar kommer arket upp under hemmet, som lägger sig ner och blir planen. Båda ska gå jämnt hela vägen.
 - [ ] Det känns i handen när arket landar, när en bild är dålig och när något är godkänt. Rörelserna är jämna.
 - [ ] Rubriken, sökfältet och bladen under Planritningar börjar i samma linje.
 - [ ] Glaset på iOS 26, och samma sidor på en iPhone med iOS 17 eller 18.
@@ -91,7 +92,7 @@ Appen är byggd och klickad igenom på en Mac, med en låtsaskamera och en låts
 
 - [ ] Logga in med e-post, logga ut, och logga in med koden från Skannare på webben.
 - [ ] När du loggar ut är kontorets planer borta ur telefonen, och frågan om AI-tjänsten kommer igen nästa gång.
-- [ ] Öppna **Er mall** från Konto: tangentbordet, filfältet för loggan och svep tillbaka. Öppna **Redigera** på en plan.
+- [ ] Öppna **Er mall** från Konto: tangentbordet, filfältet för loggan och svep tillbaka. Rulla ner: krysset och namnet högst upp ska synas mot de vita bladen. Öppna **Redigera** på en plan.
 
 ## Prova på en iPhone utan LiDAR
 
@@ -111,7 +112,7 @@ En vanlig iPhone, till exempel 13, 14, 15 eller 16 utan Pro.
 - App Privacy och texten till granskaren ligger i `ios/APP_PRIVACY_AND_REVIEW.md`. Nytt är bilderna av gamla ritningar och vägen för en granskare utan Pro.
 - Texterna till App Store ligger i `ios/STORE_LISTING.md`. De som ligger ute säger Redraw och behöver bytas, bilderna också.
 - `/integritet` på webben måste säga att ritningar fotas och väljs i appen, och att en AI-tjänst ritar om dem. Den måste vara ute innan appen skickas in.
-- Nya webben, databasändringen `database/2026-12-24-app-devices.sql` och `POST /api/app/v1/session` ska vara på plats innan uppdateringen släpps.
+- Nya webben och databasändringen `database/2026-12-24-app-devices.sql` ska vara på plats innan uppdateringen släpps.
 
 ## När du är nöjd
 
