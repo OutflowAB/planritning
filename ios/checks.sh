@@ -19,7 +19,8 @@ check ScanPlanCheck $A/{ScanPlan,MeshSummary}.swift
 check HomeModelCheck $A/{ScanPlan,HomeModel,AddressParts}.swift
 check SyncCheck $app $queue
 check ScanDraftCheck $app $queue $A/ScanDraft.swift
-check ScanWalkCheck $room $queue $A/{ScanDraft,ScanEnd,ScanWalk,RoomCaptureScreen,RoomPlanExport,HomeFacts,RoomPlanFacts}.swift
+check ScanWalkCheck $room $queue $A/{ScanDraft,ScanEnd,ScanWalk,RoomCaptureScreen,RoomPlanExport,HomeFacts,RoomPlanFacts,LivePlan,LivePlanFeed,LivePlanPaper,FloorEdges,RitbyStyle}.swift
+check LivePlanCheck -O -wmo $app $A/{ScanPlan,HomeModel,LivePlan,FloorEdges}.swift
 check ScanLimitsCheck $A/ScanLimits.swift
 check HomeFactsCheck $app $A/{ScanPlan,HomeFacts}.swift
 exit $failed

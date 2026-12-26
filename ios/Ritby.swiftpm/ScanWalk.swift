@@ -10,6 +10,8 @@ final class ScanWalk {
     /// The newest there is, many times a second, so no page watches it. If RoomPlan ends without a room, this is the scan.
     @ObservationIgnored private(set) var room: CapturedRoom?
     @ObservationIgnored let draft: DraftKeeper
+    /// The small plan on the camera's picture.
+    @ObservationIgnored let feed = LivePlanFeed()
     @ObservationIgnored private var isHeld = false
 
     init(end: ScanEnd? = nil, draft: DraftKeeper = DraftKeeper()) { (self.end, self.draft) = (end, draft) }
@@ -17,6 +19,7 @@ final class ScanWalk {
     func saw(_ room: CapturedRoom) {
         guard !isHeld else { return }
         self.room = room
+        feed.saw(room)
         draft.saw { await Self.floors(of: room) }
     }
 

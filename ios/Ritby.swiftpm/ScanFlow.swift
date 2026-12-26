@@ -142,7 +142,9 @@ struct ScanFlow: View {
 
     private var camera: some View {
         ZStack(alignment: .bottom) {
-            RoomCaptureScreen(stopRequested: stopRequested, onProgress: walk.saw, onFinish: finish, onEndedEarly: walk.ended)
+            RoomCaptureScreen(
+                stopRequested: stopRequested, showsModel: !LivePlan.isOn, onProgress: walk.saw, onSession: walk.feed.begin, onFinish: finish, onEndedEarly: walk.ended
+            )
                 .ignoresSafeArea()
                 .id(round)
             Button(stopRequested ? "Bearbetar…" : "Klar") {
@@ -164,6 +166,7 @@ struct ScanFlow: View {
                 .padding(.trailing, 16)
                 .id(round)
         }
+        .overlay { if LivePlan.isOn { LivePlanPaper(feed: walk.feed, isOver: stopRequested).id(round) } }
         .overlay(alignment: .bottomLeading) {
             SaysInTime(area: { [walk] in walk.area }, isOver: stopRequested)
                 .padding(EdgeInsets(top: 0, leading: 16, bottom: 102, trailing: 150))
