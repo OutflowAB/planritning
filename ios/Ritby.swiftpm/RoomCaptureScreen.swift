@@ -7,6 +7,8 @@ import SwiftUI
 /// `onFinish` receives the finished room.
 struct RoomCaptureScreen: UIViewRepresentable {
     var stopRequested: Bool
+    /// RoomPlan's own small model at the foot of the picture. Off when something else lies there.
+    var showsModel = true
     /// What RoomPlan has found so far, as often as it has something new.
     var onProgress: (CapturedRoom) -> Void = { _ in }
     /// The session that RoomPlan scans in, once, when the scan has begun. To look at, not to change.
@@ -25,6 +27,7 @@ struct RoomCaptureScreen: UIViewRepresentable {
         let view = RoomCaptureView(frame: .zero)
         view.delegate = context.coordinator
         view.captureSession.delegate = context.coordinator
+        view.isModelEnabled = showsModel
         view.captureSession.run(configuration: RoomCaptureSession.Configuration())
         onSession(view.captureSession.arSession)
         return view
