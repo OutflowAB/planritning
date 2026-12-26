@@ -70,7 +70,7 @@ struct ShownPaper: View {
     private static func eased(_ part: Double) -> Double { part * part * (3 - 2 * part) }
 
     private var newSheet: some View {
-        PlanSheet(home: Self.home, address: "Ekvägen 12", office: office, comesUp: false).environment(\.officeLogo, logo)
+        PlanSheet(page: SheetOnPage(home: Self.home), address: "Ekvägen 12", office: office, comesUp: false).environment(\.officeLogo, logo)
     }
 
     /// Drawn once each, and from then on only moved: that is what lets the light go so evenly.

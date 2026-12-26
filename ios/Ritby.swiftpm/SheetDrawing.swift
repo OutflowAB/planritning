@@ -126,6 +126,23 @@ struct SheetDrawing: View {
     }
 }
 
+/// The same sheet where it is only looked at: in the list, on the plan's own page, and in the file one shares.
+struct SheetPicture: View {
+    let page: SheetOnPage
+    var turn = Angle.degrees(45)
+    var lying = 1.0
+
+    var body: some View {
+        // Most homes have nothing outside, and then there is nothing to lay under or over the home.
+        if page.outdoors.isEmpty, page.unseen.isEmpty, page.floors.isEmpty {
+            HomeDrawing(home: page.home, turn: turn, lying: lying)
+        } else {
+            Laid(page: page, frame: .init(low: page.home.low, high: page.home.high), turn: turn, lying: lying, asked: nil, pull: nil)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 nonisolated enum Metres {
     /// "3,2 m". The number and its unit are never on two lines.
     static func words(_ length: Double) -> String {

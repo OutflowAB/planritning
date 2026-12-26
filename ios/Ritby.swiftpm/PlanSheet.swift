@@ -4,7 +4,8 @@ import SwiftUI
 /// as a model, as on the first page. Then the paper comes in under it, and it lies down and is the plan. Pulled at, the home gets
 /// up again and turns with the finger.
 struct PlanSheet: View {
-    let home: HomeModel
+    /// The home and what lies outside it.
+    let page: SheetOnPage
     /// To press on. Without it the plan is only looked at.
     var steps: Binding<SheetSteps>? = nil
     var isOpen = true
@@ -14,6 +15,8 @@ struct PlanSheet: View {
     /// The address is what the phone thinks, and nobody has said that it is right.
     var isGuess = false
     var office: String? = nil
+    /// Written on a sheet of a house that is given away, where no name stands under it.
+    var floor: String? = nil
     var onEditAddress: (() -> Void)? = nil
     /// False where the plan has been seen already, as in the list.
     var comesUp = true
@@ -37,7 +40,7 @@ struct PlanSheet: View {
                     if let steps {
                         SheetDrawing(steps: steps, turn: turn, lying: lying, isOpen: isOpen, isOnTheGround: isOnTheGround)
                     } else {
-                        HomeDrawing(home: home, turn: turn, lying: lying)
+                        SheetPicture(page: page, turn: turn, lying: lying)
                     }
                 }
                     .padding(EdgeInsets(top: wide * 0.13, leading: wide * 0.11, bottom: wide * 0.05, trailing: wide * 0.11))
@@ -112,7 +115,15 @@ struct PlanSheet: View {
                     .accessibilityLabel(address.isEmpty ? "Skriv adressen" : "Adress, \(address)")
                     .accessibilityHint(address.isEmpty ? "" : "Tryck för att ändra")
             } else {
-                written(wide)
+                VStack(alignment: .leading, spacing: wide * 0.006) {
+                    written(wide)
+                    if let floor {
+                        Text(floor)
+                            .font(.system(size: wide * 0.036))
+                            .foregroundStyle(Self.ink)
+                            .lineLimit(1)
+                    }
+                }
             }
             Spacer(minLength: 0)
             if let logo {
@@ -135,7 +146,8 @@ struct PlanSheet: View {
         HStack(alignment: .firstTextBaseline, spacing: 7) {
             Group {
                 if address.isEmpty {
-                    Text("Skriv adressen").foregroundStyle(Self.ink.opacity(0.42))
+                    // Nothing to write on where the sheet is only looked at, and not on one that is given away.
+                    Text(onEditAddress == nil ? " " : "Skriv adressen").foregroundStyle(Self.ink.opacity(0.42))
                 } else {
                     let parts = AddressParts(address)
                     Text("\(Text(parts.street).foregroundStyle(Self.ink))\(Text(parts.number).foregroundStyle(Color.ritbyBronze))")

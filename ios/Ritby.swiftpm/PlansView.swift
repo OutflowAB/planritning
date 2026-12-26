@@ -232,7 +232,7 @@ private struct HomeTile: View {
     @ViewBuilder private var paper: some View {
         let floor = home.floors[0]
         if let scan = floor.drawing {
-            PaperAtAnySize { PlanSheet(home: .of(scan), address: floor.address ?? "", office: workspace.sync.office, comesUp: false) }
+            PaperAtAnySize { PlanSheet(page: .of(scan), address: floor.address ?? "", office: workspace.sync.office, comesUp: false) }
         } else {
             PlanPaper(library: workspace.library, plan: floor, office: workspace.sync.office)
         }

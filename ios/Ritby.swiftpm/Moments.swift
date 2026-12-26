@@ -99,7 +99,7 @@ struct PlanPaper: View {
                     .background { GeometryReader { PaperFace(wide: $0.size.width) } }
                     .transition(.opacity)
             } else if let own = plan.own {
-                PaperAtAnySize { PlanSheet(home: .of(own), address: plan.address ?? "", office: office, comesUp: false) }
+                PaperAtAnySize { PlanSheet(page: .of(own), address: plan.address ?? "", office: office, comesUp: false) }
             } else if isWaiting, isLarge {
                 Text(Outbox.noNetwork).foregroundStyle(.black.opacity(0.5))
             }
@@ -158,14 +158,14 @@ struct PaperPile: View {
     }
 }
 
-extension HomeModel {
-    private static var made: [String: (scan: ScanPlan, home: HomeModel)] = [:]
+extension SheetOnPage {
+    private static var made: [String: (sheet: SheetPlan, page: SheetOnPage)] = [:]
     /// Put together once for each scan, and not every time that a page is drawn.
-    static func of(_ scan: Outbox.Waiting) -> HomeModel {
-        if let known = made[scan.file], known.scan == scan.scan { return known.home }
-        let home = HomeModel(scan.scan)
-        made[scan.file] = (scan.scan, home)
-        return home
+    static func of(_ scan: Outbox.Waiting) -> SheetOnPage {
+        if let known = made[scan.file], known.sheet == scan.sheet { return known.page }
+        let page = finished(scan.sheet)
+        made[scan.file] = (scan.sheet, page)
+        return page
     }
 }
 
@@ -243,7 +243,7 @@ private struct ComesFromPlace: ViewModifier {
 @Observable
 final class Landing {
     struct Paper {
-        enum Face { case plan(HomeModel, address: String, office: String?), picture(UIImage) }
+        enum Face { case plan(SheetOnPage, address: String, office: String?), picture(UIImage) }
         /// The home that it is in the list.
         var id: Home.ID
         var face: Face
@@ -323,7 +323,7 @@ struct LandingLayer: View {
         var body: some View {
             Group {
                 switch paper.face {
-                case .plan(let home, let address, let office): PlanSheet(home: home, address: address, office: office, comesUp: false)
+                case .plan(let page, let address, let office): PlanSheet(page: page, address: address, office: office, comesUp: false)
                 case .picture(let picture): Image(uiImage: picture).resizable().background { PaperFace(wide: paper.from.width) }
                 }
             }

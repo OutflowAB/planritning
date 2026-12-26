@@ -69,9 +69,9 @@ nonisolated enum PlanFile {
     }
 
     /// A scan as this phone draws it, on white for a file and otherwise on the paper it has on the page.
-    @MainActor static func drawn(_ scan: Outbox.Waiting, address: String?, office: String?, logo: OfficeLogo.Faces?, isWhite: Bool) -> UIImage? {
+    @MainActor static func drawn(_ scan: Outbox.Waiting, address: String?, floor: String? = nil, office: String?, logo: OfficeLogo.Faces?, isWhite: Bool) -> UIImage? {
         let (wide, high) = (340.0, 340 / PlanSheet.shape)
-        let sheet = PlanSheet(home: .of(scan), address: address ?? "", office: office, comesUp: false)
+        let sheet = PlanSheet(page: .of(scan), address: address ?? "", office: office, floor: floor, comesUp: false)
             .environment(\.officeLogo, logo)
             .environment(\.isForPrint, isWhite)
             .frame(width: wide, height: high)
@@ -105,9 +105,9 @@ extension Library {
         return await PlanFile.unpacked(data)
     }
 
-    /// The sheet to give away, as sharp as it is.
-    fileprivate func wholeSheet(of plan: Plan, office: String?, logo: OfficeLogo.Faces?) async -> UIImage? {
-        if let scan = plan.drawing { return PlanFile.drawn(scan, address: plan.address, office: office, logo: logo, isWhite: true) }
+    /// The sheet to give away, as sharp as it is. The office's own sheets have the floor on them already.
+    fileprivate func wholeSheet(of plan: Plan, floor: String?, office: String?, logo: OfficeLogo.Faces?) async -> UIImage? {
+        if let scan = plan.drawing { return PlanFile.drawn(scan, address: plan.address, floor: floor, office: office, logo: logo, isWhite: true) }
         return await picture(plan.sheet).flatMap(UIImage.init(data:))
     }
 }
@@ -135,7 +135,7 @@ final class Sharing {
         func name(_ floor: Plan) -> String { [title, home.name(of: floor)].compactMap(\.self).joined(separator: ", ") }
         var sheets: [(title: String, sheet: UIImage)] = []
         for floor in floors {
-            guard let sheet = await workspace.library.wholeSheet(of: floor, office: workspace.sync.office, logo: workspace.logo.faces) else { throw URLError(.notConnectedToInternet) }
+            guard let sheet = await workspace.library.wholeSheet(of: floor, floor: home.name(of: floor), office: workspace.sync.office, logo: workspace.logo.faces) else { throw URLError(.notConnectedToInternet) }
             sheets.append((name(floor), sheet))
         }
         open(try await PlanFile.files(of: sheets, as: kind, title: floors.count == 1 ? name(floors[0]) : title))

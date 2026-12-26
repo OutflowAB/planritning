@@ -84,7 +84,7 @@ struct PlanView: View {
     private func paper(_ floor: Plan) -> some View {
         ZStack {
             if let scan = floor.drawing {
-                PaperAtAnySize { PlanSheet(home: .of(scan), address: floor.address ?? "", office: workspace.sync.office, comesUp: false) }
+                PaperAtAnySize { PlanSheet(page: .of(scan), address: floor.address ?? "", office: workspace.sync.office, comesUp: false) }
             } else {
                 PlanPaper(library: library, plan: floor, office: workspace.sync.office)
                 if let sheet = sheets[floor.id] {

@@ -27,7 +27,7 @@ struct ResultView: View {
         RitbyPage(top: 0) {
             FloorSheets(house: house, isOpen: isOpen) { floor in
                 PlanSheet(
-                    home: SheetOnPage(floor.steps.now).home, steps: Bindable(floor).steps, isOpen: isOpen && floor === house.inFront,
+                    page: SheetOnPage(floor.steps.now), steps: Bindable(floor).steps, isOpen: isOpen && floor === house.inFront,
                     isOnTheGround: floor.level <= House.entrance, address: address, isGuess: isGuess, office: office, onEditAddress: onEditAddress
                 )
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if floor === house.inFront { paper = $0 } }

@@ -151,6 +151,10 @@ check(written["name"] as? String == "Balkong" && written["isGlazed"] as? Bool ==
 check(try JSONDecoder().decode(ScanPlan.self, from: answered.jsonData()).walls.count == 6, "a scan as before to whoever does not know of the rest")
 let again = try JSONDecoder().decode(SheetPlan.self, from: answered.jsonData())
 check(again.outdoors.count == 1 && again.unseen.isEmpty && again.scan == answered.scan, "read again, and nothing is asked twice")
+// When it is saved: the balcony is on the sheet in the list and in the file one shares, and a wall nobody has seen is a wall there.
+let (saved, unasked) = (SheetOnPage.finished(again), SheetOnPage.finished(asked))
+check(saved.outdoors.map(\.there.name) == ["Balkong"] && saved.home.doors.count == 3 && !saved.outdoors[0].edges.isEmpty, "the balcony is there, and the door out to it")
+check(unasked.unseen.isEmpty && unasked.outdoors.isEmpty && unasked.home.blocks.count > SheetOnPage(asked).home.blocks.count, "nothing is dashed, and the wall is there")
 let parts = SheetPlan(glass, floors: [box(0, 0, 5, 4), box(5, 0, 3, 4)])
 file = try json(parts)
 let read = try JSONDecoder().decode(SheetPlan.self, from: parts.jsonData())

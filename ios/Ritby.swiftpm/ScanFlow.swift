@@ -355,7 +355,7 @@ struct ScanFlow: View {
                 try await house.save()
                 finder.end()
                 guard let floor = house.inFront else { return leave() }
-                let face = Landing.Paper.Face.plan(HomeModel(floor.steps.now.scan), address: name ?? "", office: sync.office)
+                let face = Landing.Paper.Face.plan(.finished(floor.steps.now), address: name ?? "", office: sync.office)
                 onSaved(Landing.Paper(id: house.id, face: face, from: paper ?? .zero))
             } catch {
                 (isDecided, trouble) = (false, "Det gick inte att spara. Försök igen.")

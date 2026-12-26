@@ -125,6 +125,16 @@ nonisolated struct SheetOnPage: Equatable {
         self.home = home
     }
 
+    /// A home with nothing outside it and nothing to ask about.
+    init(home: HomeModel) { (self.home, unseen, answered, outdoors, floors, ways) = (home, [], [], [], [], []) }
+
+    /// As it looks when nobody is to answer anything any more. A wall that nobody has seen is a wall there, as it is on the web.
+    static func finished(_ sheet: SheetPlan) -> SheetOnPage {
+        var sheet = sheet
+        (sheet.unseen, sheet.answered) = ([], [])
+        return SheetOnPage(sheet)
+    }
+
     /// `reach` is half a finger, in metres.
     func target(at point: PlanPoint, within reach: Double) -> SheetTarget? {
         // What asks for an answer comes first, for the rest can wait.

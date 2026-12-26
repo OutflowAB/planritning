@@ -50,7 +50,7 @@ struct StartView: View {
     @ViewBuilder private var note: some View {
         if let scan = sync.unsaved.first {
             note("\(scan.name ?? "En skanning") är inte sparad än", { onOpenScan(scan) }) {
-                PaperAtAnySize { PlanSheet(home: .of(scan), address: scan.name ?? "", comesUp: false) }
+                PaperAtAnySize { PlanSheet(page: .of(scan), address: scan.name ?? "", comesUp: false) }
             }
         } else if let house = workspace.redraws.houses.first(where: \.asks) ?? workspace.redraws.houses.first {
             note(words(for: house), { onRedraw(.kept(house.id)) }) { OldPaper(redraws: workspace.redraws, floor: house.floors[0].id) }
