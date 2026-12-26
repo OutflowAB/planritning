@@ -45,6 +45,8 @@ final class Redraws {
         var floors: [Floor]
         /// Keeps the floors together at the office.
         var run = String(UUID().uuidString.lowercased().replacing("-", with: "").prefix(12))
+        /// The office that was signed in when it was begun. Nil when nobody was, or on a web that does not say.
+        var office: String?
 
         func group(of floor: Floor) -> FloorGroup? {
             guard floors.count > 1, let place = floors.firstIndex(where: { $0.id == floor.id }) else { return nil }
@@ -57,8 +59,9 @@ final class Redraws {
         var asks: Bool { floors.contains { if case .ready = $0.step { true } else if case .failed = $0.step { true } else { false } } }
     }
 
-    /// The newest first. One leaves the list when all its floors are approved.
-    var houses: [House] { all.filter { !$0.isDone } }
+    /// The newest first. One leaves the list when all its floors are approved. Those of another office are not shown, and nothing is
+    /// done with them, until that office signs in again.
+    var houses: [House] { all.filter { !$0.isDone && !access.isAnother($0.office) } }
     private var all: [House] = []
     /// What the web says about the one that is drawn now: "Ritar om planritningen".
     private(set) var says: String?
@@ -78,6 +81,12 @@ final class Redraws {
         return known.isEmpty ? nil : known[known.count / 2]
     }
 
+    /// Somebody has said yes to the pictures being sent to a supplier of AI (App Review Guidelines, 5.1.2). No picture leaves the phone
+    /// before that. It counts until somebody signs out, and for one office.
+    var isAllowed: Bool { yes.map { $0.isEmpty || !access.isAnother($0) } ?? false }
+    /// The office it was said for, and empty where the web does not say.
+    private var yes: String?
+
     @ObservationIgnored private let access: WebAccess
     @ObservationIgnored private let library: Library
     @ObservationIgnored private let folder: URL
@@ -92,6 +101,9 @@ final class Redraws {
 
     static let usualFolder = URL.applicationSupportDirectory.appending(path: "Ritas om")
     private static let durations = "redrawSeconds"
+    private enum Key {
+        static let isAllowed = "redrawIsAllowed", office = "redrawIsAllowedFor"
+    }
     /// The web gives itself five minutes. What has not come by then never will.
     private static let longest = 360.0
     /// Between the questions whether a plan has come, when the answer itself was lost.
@@ -99,20 +111,34 @@ final class Redraws {
 
     init(access: WebAccess, library: Library, folder: URL, kept: UserDefaults) {
         (self.access, self.library, self.folder, self.kept) = (access, library, folder, kept)
+        if kept.bool(forKey: Key.isAllowed) { yes = kept.string(forKey: Key.office) ?? "" }
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         all = files.filter { $0.pathExtension == "json" }
             .compactMap { try? JSONDecoder().decode(House.self, from: Data(contentsOf: $0)) }
             .sorted { $0.startedAt > $1.startedAt }
-        for house in all { for floor in house.floors { if case .approving(let plan) = floor.step { library.expect(Plan(plan, in: house, from: floor)) } } }
+        for house in houses(all) { for floor in house.floors { if case .approving(let plan) = floor.step { library.expect(Plan(plan, in: house, from: floor)) } } }
     }
 
     // MARK: - What the person does
+
+    func allow() {
+        yes = access.office ?? ""
+        kept.set(true, forKey: Key.isAllowed)
+        kept.set(access.office, forKey: Key.office)
+        goOn()
+    }
+
+    /// When somebody signs out. Whoever signs in next is asked for themselves, and it is how one takes back what one has allowed.
+    func forbid() {
+        yes = nil
+        for key in [Key.isAllowed, Key.office] { kept.removeObject(forKey: key) }
+    }
 
     /// The pictures of one home, the lowest floor first, ready to be sent (`PaperPicture`). They are on the disk when this comes back.
     /// The address may be given now or while they are drawn, see `rename`.
     @discardableResult
     func start(_ pictures: [OldPicture], address: String?) throws -> House.ID {
-        let house = House(address: address, floors: pictures.map { Floor(note: $0.note) })
+        let house = House(address: address, floors: pictures.map { Floor(note: $0.note) }, office: access.office)
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             for (floor, picture) in zip(house.floors, pictures) { try picture.jpeg.write(to: place(of: floor.id, "jpg"), options: .atomic) }
@@ -242,7 +268,7 @@ final class Redraws {
         isSettling = true
         Task {
             var isAny = false
-            for floor in all.flatMap(\.floors) {
+            for floor in houses(all).flatMap(\.floors) {
                 guard case .approving(let plan) = floor.step, let house = house(with: floor.id) else { continue }
                 do {
                     try await access.ask { api in
@@ -270,8 +296,16 @@ final class Redraws {
     /// One at a time, the oldest first, for as long as there is something to do and somebody to ask.
     private func work() async {
         message = nil
+        guard access.isSignedIn else {
+            message = Self.signIn
+            return
+        }
         while let (house, floor) = next() {
             (current, says) = (floor.id, nil)
+            if house.office == nil, let place = all.firstIndex(where: { $0.id == house.id }) {
+                all[place].office = access.office
+                try? write(all[place])
+            }
             do {
                 if case .drawing(let since) = floor.step {
                     try await look(for: floor, since: since)
@@ -279,7 +313,7 @@ final class Redraws {
                     try await draw(floor, in: house)
                 }
             } catch let failure as APIFailure where failure.needsLogin {
-                message = "Logga in så ritas den om."
+                message = Self.signIn
                 return
             } catch let failure as APIFailure where !failure.isUnreadable && (400..<500).contains(failure.status) && failure.status != 429 {
                 // The web's own words about this very picture.
@@ -289,13 +323,19 @@ final class Redraws {
                 return
             }
         }
+        if !isAllowed, houses(all).contains(where: \.isBusy) { message = "Tryck för att fortsätta" }
     }
+    private static let signIn = "Logga in så ritas den om."
+
+    private func houses(_ all: [House]) -> [House] { all.filter { !access.isAnother($0.office) } }
 
     private func next() -> (House, Floor)? {
-        for house in all.reversed() {
+        for house in houses(all).reversed() {
             for floor in house.floors {
                 switch floor.step {
-                case .waits, .drawing: return (house, floor)
+                // Sent already, so there is only the answer to fetch.
+                case .drawing: return (house, floor)
+                case .waits: if isAllowed { return (house, floor) }
                 case .ready, .failed, .approving, .approved: continue
                 }
             }

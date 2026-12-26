@@ -44,6 +44,11 @@ final class WebAccess {
         }
     }
 
+    var isSignedIn: Bool { sync.login != nil }
+    /// The one that is signed in, by its own id. Nil on a web that does not say.
+    var office: String? { sync.login == nil ? nil : sync.officeId }
+    func isAnother(_ office: String?) -> Bool { sync.isAnother(office) }
+
     /// The cookies that the web's own pages want, for a `WKWebView`. Ask again now and then while a page is open.
     func cookies() async throws -> [HTTPCookie] {
         let (login, _) = try await open()

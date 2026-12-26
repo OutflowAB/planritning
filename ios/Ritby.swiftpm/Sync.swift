@@ -33,7 +33,9 @@ final class Sync {
     /// How many that go by themselves when they can.
     var waiting: Int { queue.count { $0.isSaved && $0.refusal == nil && !$0.asks && !isOthers($0) } }
     /// Made for another office than the one that is signed in now. It waits until that one signs in again.
-    private func isOthers(_ scan: Outbox.Waiting) -> Bool { login != nil && !hasNoList && scan.office != nil && scan.office != officeId }
+    private func isOthers(_ scan: Outbox.Waiting) -> Bool { isAnother(scan.office) }
+    /// Whether that is another office than the one that is signed in. A web that is older than this app has only one.
+    func isAnother(_ office: String?) -> Bool { login != nil && !hasNoList && office != nil && office != officeId }
     /// Those that have reached the office since the app was opened, by their numbers there. The phone still has their drawings,
     /// and shows them until the web's own have been fetched.
     private(set) var arrived: [Int: Outbox.Waiting] = [:]

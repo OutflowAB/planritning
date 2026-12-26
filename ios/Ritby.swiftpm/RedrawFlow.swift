@@ -71,9 +71,6 @@ struct RedrawFlow: View {
     @State private var isWritingAddress = false
     @State private var isSigningIn = false
     @State private var isDiscarding = false
-    /// Asked before the first picture goes away, and again when somebody has signed out (App Review Guidelines, 5.1.2).
-    @AppStorage(Self.isAllowedKey) private var isAllowed = false
-    static let isAllowedKey = "redrawIsAllowed"
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
@@ -180,14 +177,7 @@ struct RedrawFlow: View {
                         Button("Försök igen", action: handOver).buttonStyle(.ritbyMain)
                     }
                 } else if isAsking {
-                    TableWords(words: "Ritby ritar om \(ready.count > 1 ? "bilderna" : "bilden") åt er, med hjälp av en extern AI-tjänst.") {
-                        Button("Godkänn och fortsätt") {
-                            isAllowed = true
-                            handOver()
-                        }
-                        .buttonStyle(.ritbyMain)
-                        Link("Så hanterar vi uppgifter", destination: workspace.access.page("/integritet")).buttonStyle(.ritbyWords)
-                    }
+                    asksForYes(ready.count, handOver)
                 } else if let fault {
                     TableWords(words: fault.words) {
                         Button("Ta om") { retake() }.buttonStyle(.ritbyMain)
@@ -196,6 +186,9 @@ struct RedrawFlow: View {
                 } else if looked.verdict == nil {
                     SlowWords(words: "Tittar på bilden")
                 }
+            } else if let home, !redraws.isAllowed, workspace.access.isSignedIn, home.floors.contains(where: { $0.step == .waits }) {
+                // It was begun before somebody signed out.
+                asksForYes(home.floors.count) {}
             } else if let home, let floor = home.floors.first(where: { $0.id == shown }) ?? home.floors.first(where: { !$0.isApproved }) {
                 RedrawWaiting(
                     workspace: workspace, house: home, floor: floor, onAddress: { isWritingAddress = true }, onSignIn: { isSigningIn = true },
@@ -205,6 +198,18 @@ struct RedrawFlow: View {
             } else if picks == nil || isFetching {
                 SlowWords(words: "Hämtar bilden")
             }
+        }
+    }
+
+    /// Asked before the first picture goes away, and again when somebody has signed out (App Review Guidelines, 5.1.2).
+    private func asksForYes(_ count: Int, _ onYes: @escaping () -> Void) -> some View {
+        TableWords(words: "Ritby ritar om \(count > 1 ? "bilderna" : "bilden") åt dig, med hjälp av en extern AI-tjänst.") {
+            Button("Godkänn och fortsätt") {
+                redraws.allow()
+                onYes()
+            }
+            .buttonStyle(.ritbyMain)
+            Link("Så hanterar vi uppgifter", destination: workspace.access.page("/integritet")).buttonStyle(.ritbyWords)
         }
     }
 
@@ -336,7 +341,7 @@ struct RedrawFlow: View {
             let faults = picture.verdict?.faults ?? []
             ready.append(OldPicture(jpeg: jpeg, note: faults.isEmpty ? nil : faults.map(\.rawValue).joined(separator: ",")))
             if sources.isEmpty {
-                if isAllowed { handOver() } else { withAnimation(Motion.says) { isAsking = true } }
+                if redraws.isAllowed { handOver() } else { withAnimation(Motion.says) { isAsking = true } }
             } else {
                 await lookAtNext()
             }

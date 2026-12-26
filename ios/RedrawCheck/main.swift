@@ -103,6 +103,7 @@ func newPhone() async throws -> (phone: Phone, sync: Sync, redraws: Redraws) {
     (office, drawn, Web.answer) = ("konto-1", [], web)
     let phone = Phone(), (sync, redraws) = phone.open()
     try await sync.signIn(email: "a@b.se", password: "x")
+    redraws.allow()
     Web.forgetCalls()
     return (phone, sync, redraws)
 }
@@ -183,6 +184,46 @@ try redraws.start([picture, picture], address: nil)
 await until("both are drawn") { redraws.houses.first?.floors.allSatisfy(\.isDrawn) == true }
 check(asked().count == 2 && words(asked()[0]).contains(#""position":0"#) && words(asked()[1]).contains(#""position":1"#), "the lowest first")
 check(Set(asked().compactMap { words($0).firstMatch(of: /"run":"([0-9a-f]+)"/)?.1 }).count == 1, "in one house")
+phone.clear()
+
+// No picture leaves the phone before somebody has said yes, and it is asked for anew when somebody has signed out.
+(phone, sync, redraws) = try await newPhone()
+let pictures = { Web.calls.filter { ["/api/upload", "/api/convert"].contains($0.path) } }
+await sync.signOut()
+redraws.forbid()
+try redraws.start([picture], address: "Ekvägen 4")
+await until("somebody has to sign in") { redraws.message == "Logga in så ritas den om." }
+try await sync.signIn(email: "a@b.se", password: "x")
+redraws.goOn()
+await until("and to say yes") { redraws.message == "Tryck för att fortsätta" }
+check(pictures().isEmpty && redraws.step == "waits" && !phone.open().redraws.isAllowed, "nothing has been sent")
+redraws.allow()
+await until("then it goes") { redraws.step == "ready 91" }
+check(phone.open().redraws.isAllowed, "and it is not asked again")
+phone.clear()
+
+// Another office signs in while an old drawing waits. It does not see it, does not pay for it, and its yes is its own.
+(phone, sync, redraws) = try await newPhone()
+Web.answer = { call in call.path == "/api/upload" ? nil : web(call) }
+try redraws.start([picture], address: "Ekvägen 4")
+await until("it waits for a network") { redraws.message != nil }
+// Signed out by the web, and not by hand.
+sync.use(nil)
+(office, Web.answer) = ("konto-2", web)
+try await sync.signIn(email: "b@c.se", password: "x")
+Web.forgetCalls()
+check(redraws.houses.isEmpty && !redraws.isAllowed, "the other office is asked for itself")
+redraws.allow()
+let two = phone.open()
+two.redraws.goOn()
+try? await Task.sleep(for: .milliseconds(150))
+check(pictures().isEmpty && redraws.houses.isEmpty && two.redraws.houses.isEmpty, "nothing of the first one's is sent, also when the app has been closed")
+sync.use(nil)
+office = "konto-1"
+try await sync.signIn(email: "a@b.se", password: "x")
+check(redraws.step == "waits" && !redraws.isAllowed, "it is there again")
+redraws.allow()
+await until("and goes") { redraws.step == "ready 91" }
 phone.clear()
 
 print("RedrawCheck: OK")
