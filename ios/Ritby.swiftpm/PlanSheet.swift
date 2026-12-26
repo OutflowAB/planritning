@@ -4,6 +4,11 @@ import SwiftUI
 /// stands on the paper as a model, and then it lies down and is the plan.
 struct PlanSheet: View {
     let home: HomeModel
+    /// To press on. Without it the plan is only looked at.
+    var steps: Binding<SheetSteps>? = nil
+    var isOpen = true
+    /// The floor lies on the ground, so what is outside it may be a terrace.
+    var isOnTheGround = true
     var address: String
     /// The address is what the phone thinks, and nobody has said that it is right.
     var isGuess = false
@@ -19,7 +24,13 @@ struct PlanSheet: View {
         GeometryReader { paper in
             let wide = paper.size.width
             VStack(spacing: 0) {
-                HomeDrawing(home: home, lying: lying)
+                Group {
+                    if let steps {
+                        SheetDrawing(steps: steps, lying: lying, isOpen: isOpen, isOnTheGround: isOnTheGround)
+                    } else {
+                        HomeDrawing(home: home, lying: lying)
+                    }
+                }
                     .padding(EdgeInsets(top: wide * 0.13, leading: wide * 0.11, bottom: wide * 0.05, trailing: wide * 0.11))
                 foot(wide)
                     .padding(EdgeInsets(top: 0, leading: wide * 0.09, bottom: wide * 0.075, trailing: wide * 0.09))

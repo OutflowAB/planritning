@@ -138,9 +138,10 @@ extension Sync {
         for (id, draft) in await drafts.leftOvers() {
             var files: [String] = []
             for floor in draft.floors {
-                guard let file = try? await keep(scan: floor.jsonData(), roomPlan: nil, name: draft.name, isPartial: true) else { break }
+                guard let file = try? await keep(scan: SheetPlan(floor).jsonData(), roomPlan: nil, name: draft.name, isPartial: true) else { break }
                 // The app was closed between the two steps the last time, so it is there already.
-                if let before = queue.first(where: { $0.file != file && !files.contains($0.file) && $0.isPartial && $0.scan == floor }) {
+                let scan = queue.first { $0.file == file }?.scan
+                if let before = queue.first(where: { $0.file != file && !files.contains($0.file) && $0.isPartial && $0.scan == scan }) {
                     await discard(file)
                     files.append(before.file)
                 } else {

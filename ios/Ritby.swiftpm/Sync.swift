@@ -176,6 +176,12 @@ final class Sync {
         await count()
     }
 
+    /// What has been said about the scan since it was kept.
+    func change(_ file: String, scan: Data) async throws {
+        try await outbox.change(file, scan: scan)
+        await count()
+    }
+
     private func count() async {
         let queue = await outbox.waitingScans()
         if self.queue != queue { self.queue = queue }

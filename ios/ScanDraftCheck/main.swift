@@ -82,6 +82,18 @@ sync = open()
 await sync.keepLeftOvers(from: DraftFolder(folder: drafts))
 check(sync.queue.count == 1 && files(drafts).isEmpty, "not twice")
 
+// Glass that the scanner saw through is asked about on that sheet as on any other.
+var glass = home(0)
+let corners = [(0.0, 0.0), (5, 0), (5, 4), (0, 4)].map { PlanPoint(x: $0.0 + 0.0123456, y: $0.1 * 0.8765432) }
+glass.walls = (0..<3).map { .init(start: corners[$0], end: corners[$0 + 1], thickness: nil) }
+(glass.floor, glass.doors) = (corners, [])
+for _ in 0..<2 {
+    await DraftFolder(folder: drafts).write(ScanDraft(floors: [glass], name: "Glasgatan 1"), of: UUID())
+    sync = open()
+    await sync.keepLeftOvers(from: DraftFolder(folder: drafts))
+    check(sync.queue.filter { $0.name == "Glasgatan 1" }.map(\.sheet.unseen) == [[3]], "the fourth side is asked about, on one sheet")
+}
+
 // Finished: it is gone, also when it was being written, and does not come back.
 for n in 0..<200 {
     let keeper = DraftKeeper(in: folder, pause: 0)

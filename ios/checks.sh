@@ -13,14 +13,16 @@ app=(-default-isolation MainActor)
 sdk=$(xcrun --show-sdk-path)
 room=($app -parse-as-library -target arm64-apple-ios17.0-macabi -sdk $sdk -Fsystem $sdk/System/iOSSupport/System/Library/Frameworks
   -I $sdk/System/iOSSupport/usr/lib/swift -L $sdk/System/iOSSupport/usr/lib/swift)
-queue=($A/{ScanPlan,WebAppClient,RitbyAPI,Outbox,Sync,Keychain,PairingLink,HomeModel}.swift)
+sheet=($A/{ScanPlan,HomeModel,HomeFacts,FloorEdges,HalfFloor,WalledRooms,SheetPlan,UnseenWalls,Balconies,WalkedOut,SheetOnPage}.swift)
+queue=($sheet $A/{WebAppClient,RitbyAPI,Outbox,Sync,Keychain,PairingLink}.swift)
 
 check ScanPlanCheck $A/{ScanPlan,MeshSummary}.swift
 check HomeModelCheck $A/{ScanPlan,HomeModel,AddressParts}.swift
 check SyncCheck $app $queue
 check ScanDraftCheck $app $queue $A/ScanDraft.swift
-check ScanWalkCheck $room $queue $A/{ScanDraft,ScanEnd,ScanWalk,RoomCaptureScreen,RoomPlanExport,HomeFacts,RoomPlanFacts,LivePlan,LivePlanFeed,LivePlanPaper,FloorEdges,RitbyStyle}.swift
+check ScanWalkCheck $room $queue $A/{ScanDraft,ScanEnd,ScanWalk,RoomCaptureScreen,RoomPlanExport,RoomPlanFacts,LivePlan,LivePlanFeed,LivePlanPaper,RitbyStyle}.swift
 check LivePlanCheck -O -wmo $app $A/{ScanPlan,HomeModel,LivePlan,FloorEdges}.swift
 check ScanLimitsCheck $A/ScanLimits.swift
 check HomeFactsCheck $app $A/{ScanPlan,HomeFacts}.swift
+check SheetCheck $app $queue $A/HomeInHand.swift
 exit $failed

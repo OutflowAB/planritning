@@ -207,6 +207,13 @@ nonisolated struct RitbyAPI {
         return start + body[scan.lowerBound...]
     }
 
+    /// The same request with the scan changed, by somebody who has said what is on it.
+    static func body(_ body: Data, scan: Data) throws -> Data {
+        guard let old = body.range(of: Data(#""scan":"#.utf8)) else { throw CocoaError(.fileReadCorruptFile) }
+        let end = body.range(of: Data(#","roomPlan":"#.utf8))?.lowerBound ?? body.index(before: body.endIndex)
+        return body[..<old.upperBound] + scan + body[end...]
+    }
+
     /// The scan alone. RoomPlan's own data always comes last, see above.
     static func body(withoutRoomPlan body: Data) -> Data {
         guard let raw = body.range(of: Data(#","roomPlan":"#.utf8)) else { return body }

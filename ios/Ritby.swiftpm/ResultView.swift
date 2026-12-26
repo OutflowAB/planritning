@@ -23,8 +23,9 @@ struct ResultView: View {
         }
     }
 
-    let home: HomeModel
-    let facts: HomeFacts
+    @Bindable var hand: HomeInHand
+    /// Another question is up, or the scan is on its way.
+    var isOpen = true
     var office: String? = nil
     let address: String
     /// The address is what the phone thinks, and nobody has said that it is right.
@@ -44,7 +45,7 @@ struct ResultView: View {
         RitbyPage(top: 0) {
             RitbyHeading(heading)
                 .contentTransition(.opacity)
-            PlanSheet(home: home, address: address, isGuess: isGuess, office: office, onEditAddress: sending.isOnItsWay ? nil : onEditAddress)
+            PlanSheet(home: SheetOnPage(hand.steps.now).home, steps: $hand.steps, isOpen: isOpen && !sending.isOnItsWay, address: address, isGuess: isGuess, office: office, onEditAddress: sending.isOnItsWay ? nil : onEditAddress)
                 .frame(minHeight: 300, maxHeight: .infinity)
                 .padding(EdgeInsets(top: 18, leading: 8, bottom: 20, trailing: 8))
                 .offset(y: isUp || reducesMotion ? 0 : 24)
@@ -97,13 +98,15 @@ struct ResultView: View {
                 .accessibilityElement(children: .combine)
                 .transition(.scale(scale: 0.85).combined(with: .opacity))
             case .ready, .sending:
+                Text(hand.facts.words ?? HomeModel(hand.steps.now.scan).contents)
+                // One thing at a time.
                 if let end {
                     Text(end.words)
                         .foregroundStyle(Color.ritbySignal)
-                } else {
-                    Text(facts.words ?? home.contents)
-                }
-                if isGuess {
+                } else if let question = hand.steps.now.question {
+                    Text(question)
+                        .foregroundStyle(Color.ritbySignal)
+                } else if isGuess {
                     Text(address.contains(where: \.isNumber) ? "Stämmer adressen? Tryck för att ändra." : "Vilket nummer? Tryck för att skriva det.")
                         .foregroundStyle(Color.ritbyInk)
                 }

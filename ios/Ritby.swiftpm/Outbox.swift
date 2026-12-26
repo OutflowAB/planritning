@@ -19,7 +19,8 @@ actor Outbox {
     nonisolated struct Waiting: Identifiable, Equatable {
         var file: String
         var name: String?
-        var scan: ScanPlan
+        var sheet: SheetPlan
+        var scan: ScanPlan { sheet.scan }
         /// RoomPlan stopped before the whole home was scanned.
         var isPartial: Bool
         /// It goes nowhere until somebody presses send.
@@ -59,9 +60,14 @@ actor Outbox {
     }
 
     /// Another address, for a scan that is not on its way.
-    func name(_ file: String, _ name: String?) throws {
+    func name(_ file: String, _ name: String?) throws { try rewrite(file) { try RitbyAPI.body($0, named: name) } }
+
+    /// What has been said about the scan since it was kept.
+    func change(_ file: String, scan: Data) throws { try rewrite(file) { try RitbyAPI.body($0, scan: scan) } }
+
+    private func rewrite(_ file: String, _ change: (Data) throws -> Data) throws {
         guard let place = place(of: file), step(of: place) == .kept || refusal(of: place) != nil else { return }
-        let old = try Data(contentsOf: place), new = try RitbyAPI.body(old, named: name)
+        let old = try Data(contentsOf: place), new = try change(old)
         guard new != old else { return }
         do {
             try new.write(to: place, options: .atomic)
@@ -87,12 +93,12 @@ actor Outbox {
 
     /// The newest first, as they are shown in the list.
     func waitingScans() -> [Waiting] {
-        nonisolated struct Request: Decodable { var scan: ScanPlan, name: String? }
+        nonisolated struct Request: Decodable { var scan: SheetPlan, name: String? }
         return files().reversed().compactMap { file in
             guard let data = try? Data(contentsOf: file), let request = try? JSONDecoder().decode(Request.self, from: data) else { return nil }
             let refusal = refusal(of: file)
             return Waiting(
-                file: called(file), name: request.name, scan: request.scan, isPartial: called(file).contains(Self.partial),
+                file: called(file), name: request.name, sheet: request.scan, isPartial: called(file).contains(Self.partial),
                 isKept: step(of: file) == .kept || (step(of: file) == .asked && refusal != nil),
                 mayHaveArrived: step(of: file) == .asked, refusal: refusal
             )

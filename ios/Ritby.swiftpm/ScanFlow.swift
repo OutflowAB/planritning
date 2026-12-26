@@ -16,20 +16,10 @@ struct ScanFlow: View {
 
     private enum Phase {
         case scanning
-        case finished(Finished)
+        case finished(HomeInHand)
         /// The room is scanned, but there was no room for it on the phone.
         case unsaved(CapturedRoom)
         case failed(ScanEnd)
-    }
-
-    /// It is on the phone's disk from the moment it is shown.
-    private struct Finished {
-        /// What the queue calls it.
-        var file: String
-        var home: HomeModel
-        var facts: HomeFacts
-        /// To share by hand.
-        var files: [URL]
     }
 
     private enum Question { case leave, next }
@@ -67,7 +57,7 @@ struct ScanFlow: View {
             (_address, _isOwnAddress, _isHere) = (State(initialValue: ""), State(initialValue: false), State(initialValue: true))
             return
         }
-        _phase = State(initialValue: .finished(Finished(file: scan.file, home: HomeModel(scan.scan), facts: HomeFacts(of: scan.scan), files: Self.toShare(scan.scan))))
+        _phase = State(initialValue: .finished(HomeInHand(file: scan.file, sheet: scan.sheet, height: nil, shared: Self.toShare(scan.sheet), sync: sync)))
         _walk = State(initialValue: ScanWalk(end: scan.isPartial ? .somethingElse : nil))
         (_address, _isOwnAddress, _isHere) = (State(initialValue: scan.name ?? ""), State(initialValue: true), State(initialValue: false))
     }
@@ -190,10 +180,10 @@ struct ScanFlow: View {
         }
     }
 
-    private func result(_ scan: Finished) -> some View {
+    private func result(_ scan: HomeInHand) -> some View {
         ResultView(
-            home: scan.home,
-            facts: scan.facts,
+            hand: scan,
+            isOpen: !isEditingAddress && !isSigningIn && question == nil,
             office: sync.office,
             address: address,
             isGuess: !isOwnAddress && sending == .ready && !address.isEmpty,
@@ -207,9 +197,10 @@ struct ScanFlow: View {
         .background { RitbyGround() }
         .toolbar {
             close { ask(.leave) }
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if !sending.isOnItsWay { SheetUndo(steps: Bindable(scan).steps) }
                 Menu("Mer", systemImage: "ellipsis") {
-                    if !scan.files.isEmpty { ShareLink(items: scan.files) { Label("Dela som fil", systemImage: "square.and.arrow.up") } }
+                    if !scan.shared.isEmpty { ShareLink(items: scan.shared) { Label("Dela som fil", systemImage: "square.and.arrow.up") } }
                     Link(destination: sync.scansPage) { Label("Öppna Skannare på webben", systemImage: "safari") }
                 }
             }
@@ -270,7 +261,7 @@ struct ScanFlow: View {
 
     private func throwAway() {
         guard case .finished(let scan) = phase else { return }
-        isThrown = true
+        (isThrown, scan.isThrown) = (true, true)
         Task { await sync.discard(scan.file) }
     }
 
@@ -299,12 +290,12 @@ struct ScanFlow: View {
         isKeeping = true
         Task {
             do {
-                let scan = ScanPlan(capturedRoom: room)
+                let plan = ScanPlan(capturedRoom: room), scan = SheetPlan(plan, floors: HomeFacts.floors(of: room))
                 let file = try await sync.keep(scan: scan.jsonData(), roomPlan: try? JSONEncoder().encode(room), name: name, isPartial: walk.end != nil)
                 await walk.finish()
                 // Only for sharing by hand, so it is no matter if there is no room for them.
                 let files = (try? ScanFiles(room: room)).map { [$0.plan, $0.roomPlan] } ?? Self.toShare(scan)
-                phase = .finished(Finished(file: file, home: HomeModel(scan), facts: HomeFacts(of: room, as: scan), files: files))
+                phase = .finished(HomeInHand(file: file, sheet: scan, height: HomeFacts(of: room, as: plan).height, shared: files, sync: sync))
                 // The address may have come while it was being written.
                 writeAddress()
             } catch {
@@ -324,12 +315,12 @@ struct ScanFlow: View {
         Task { try? await sync.name(scan.file, name) }
     }
 
-    private func send(_ scan: Finished) {
+    private func send(_ scan: HomeInHand) {
         guard !isReleasing else { return }
         (isReleasing, trouble) = (true, nil)
         Task {
             do {
-                try await sync.name(scan.file, name)
+                try await scan.settle(name: name)
                 try await sync.send(scan.file)
                 // It goes by itself as soon as somebody has signed in, now or later.
                 if sync.login == nil { isSigningIn = true }
@@ -341,7 +332,7 @@ struct ScanFlow: View {
     }
 
     /// For a scan from another day, whose own files are gone.
-    private static func toShare(_ scan: ScanPlan) -> [URL] {
+    private static func toShare(_ scan: SheetPlan) -> [URL] {
         let file = FileManager.default.temporaryDirectory.appending(path: "skanning.json")
         do {
             try scan.jsonData().write(to: file)
