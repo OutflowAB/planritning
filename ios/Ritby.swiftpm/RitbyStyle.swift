@@ -61,6 +61,8 @@ struct RitbyButton: ButtonStyle {
                 .font(.system(size: size, weight: .medium))
                 .foregroundStyle(isMain ? Color.white : Color.ritbyInk)
                 .multilineTextAlignment(.center)
+                // Very large text on a small phone: smaller words rather than half a word.
+                .minimumScaleFactor(0.5)
                 .padding(.horizontal, isSmall ? 34 : 20)
                 .padding(.vertical, 12)
                 .frame(maxWidth: isSmall ? nil : .infinity, minHeight: isSmall ? 54 : 56)
@@ -110,6 +112,7 @@ struct RitbyWords: ButtonStyle {
             .font(.body.weight(.medium))
             .foregroundStyle(Color.ritbyInk)
             .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.5)
             .frame(maxWidth: .infinity, minHeight: 48)
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.6 : 1)
