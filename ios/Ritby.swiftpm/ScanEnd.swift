@@ -5,6 +5,8 @@ nonisolated enum ScanEnd: Equatable {
     case tooLarge, tooHot, lostItsPlace
     /// Somebody answered a call or opened another app. What the phone sees after that may not fit what it saw before.
     case leftTheApp
+    /// Somebody pressed "Klar", and RoomPlan's finished room lacked most of what had been seen. The plan is as it was on the way.
+    case notAll
     case noWalls
     case somethingElse
 
@@ -15,6 +17,7 @@ nonisolated enum ScanEnd: Equatable {
         case .tooHot: "Telefonen blev för varm. Det som hann skannas är med."
         case .lostItsPlace: "Telefonen tappade bort var den var. Det som hann skannas är med."
         case .leftTheApp: "Skanningen avslutades när du lämnade Ritby. Det som hann skannas är med."
+        case .notAll: "Allt blev inte färdigt. Se efter att alla rum är med."
         case .noWalls, .somethingElse: "Skanningen avbröts. Det som hann skannas är med."
         }
     }
@@ -27,7 +30,7 @@ nonisolated enum ScanEnd: Equatable {
         case .lostItsPlace: ("Skanningen avbröts", "Telefonen tappade bort var den var. Gå långsamt och försök igen.")
         case .leftTheApp: ("Skanningen avbröts", "Den avslutades när du lämnade Ritby.")
         case .noWalls: ("Inga väggar kom med", "Gå ett varv längs väggarna.")
-        case .somethingElse: ("Skanningen avbröts", "Ingen vägg hann komma med. Försök igen.")
+        case .notAll, .somethingElse: ("Skanningen avbröts", "Ingen vägg hann komma med. Försök igen.")
         }
     }
 }

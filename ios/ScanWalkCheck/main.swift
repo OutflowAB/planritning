@@ -78,6 +78,47 @@ func check(_ condition: Bool, _ message: String, line: Int = #line) {
         one = walk()
         check(one.best(of: .failure(Failed.worldTrackingFailure)) == nil && one.end == .lostItsPlace, "an error before the first wall")
 
+        // An answer with one wall of the eight, whatever ended the scan: the home that was walked is kept, and nothing is said to be there
+        // that is not.
+        var bit = RoomMaker()
+        bit.wall((0, 0), (4, 0))
+        let wall = try bit.made()
+        one = walk()
+        one.saw(home)
+        check(one.best(of: .success(wall))?.walls.count == 8 && one.end == .notAll, "most of the home is gone from the answer")
+        for (error, end) in [(Failed.worldTrackingFailure, ScanEnd.lostItsPlace), (.deviceTooHot, .tooHot)] {
+            one = walk()
+            one.saw(home)
+            one.ended(error)
+            check(one.best(of: .success(wall))?.walls.count == 8 && one.end == end, "and after \(error)")
+        }
+        one = walk()
+        one.saw(home)
+        check(one.best(of: .success(kitchen))?.walls.count == 8, "a room of the two is not enough either")
+        // Two walls that were one: the answer is right.
+        var twice = RoomMaker()
+        twice.room("kitchen", 0, 0, 4, 3)
+        twice.room("bedroom", 4, 0, 3, 3)
+        twice.wall((4.1, 0), (4.1, 3))
+        one = walk()
+        one.saw(try twice.made())
+        check(one.best(of: .success(home))?.walls.count == 8 && one.end == nil, "what RoomPlan has put right is not lost")
+        one = walk()
+        one.saw(wall)
+        check(one.best(of: .success(wall))?.walls.count == 1 && one.end == nil, "one wall is what there is when no more was ever seen")
+
+        // A later look that has lost most of it takes nothing away, neither here nor on the disk.
+        await wait()
+        try FileManager.default.removeItem(at: drafts)
+        one = walk()
+        one.saw(home)
+        await wait()
+        one.saw(wall)
+        await wait()
+        check(one.room?.walls.count == 8 && one.best(of: .failure(Failed.worldTrackingFailure))?.walls.count == 8, "the home is still there")
+        let after = await left()
+        check(after.count == 1 && after[0].floors[0].walls.count == 8, "and so it is in the draft: \(after.map { $0.floors.map(\.walls.count) })")
+
         // The app is left in the middle. What is seen after that is not trusted, and the first reason stays.
         await wait()
         try FileManager.default.removeItem(at: drafts)

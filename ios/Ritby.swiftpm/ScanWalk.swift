@@ -7,8 +7,14 @@ import SwiftUI
 final class ScanWalk {
     /// Nil for as long as nothing has gone wrong.
     private(set) var end: ScanEnd?
-    /// The newest there is, many times a second, so no page watches it. If RoomPlan ends without a room, this is the scan.
+    /// The newest there is, many times a second, so no page watches it. If RoomPlan ends without a room, this is the scan. One that
+    /// lacks most of what has been seen does not take its place.
     @ObservationIgnored private(set) var room: CapturedRoom?
+    /// Metres of wall in the room that had the most of it.
+    @ObservationIgnored private var most = 0.0
+    /// So much of the walls has to be left. Where every inner wall was seen from both sides, and RoomPlan has made one wall of the two,
+    /// about two thirds are, so less than this is a home that has been lost and not one that has been put right.
+    nonisolated static let leastLeft = 0.6
     @ObservationIgnored let draft: DraftKeeper
     /// The small plan on the camera's picture.
     @ObservationIgnored let feed = LivePlanFeed()
@@ -18,10 +24,14 @@ final class ScanWalk {
 
     func saw(_ room: CapturedRoom) {
         guard !isHeld else { return }
-        self.room = room
         feed.saw(room)
+        guard !lacksMost(room) else { return }
+        (self.room, most) = (room, max(most, Self.length(of: room)))
         draft.saw { await Self.floors(of: room) }
     }
+
+    private static func length(of room: CapturedRoom) -> Double { room.walls.reduce(0) { $0 + Double($1.dimensions.x) } }
+    private func lacksMost(_ room: CapturedRoom) -> Bool { Self.length(of: room) < most * Self.leastLeft }
 
     /// A walk up the stairs is a plan for each floor also in the draft.
     private static func floors(of room: CapturedRoom) async -> ScanDraft.Seen {
@@ -55,10 +65,14 @@ final class ScanWalk {
     /// Something to show, should RoomPlan not give anything itself.
     var hasPlan: Bool { (room?.walls.count ?? 0) >= ScanDraft.leastWalls }
 
-    /// What RoomPlan gave, or what it had found until then if that is all there is. Nil if there is nothing to show, and then
-    /// `end` says why.
+    /// What RoomPlan gave, or what it had found until then if that is all there is, or if most of it is gone from the answer: after a
+    /// lost place or a visit to another app it may be a single wall. Nil if there is nothing to show, and then `end` says why.
     func best(of result: Result<CapturedRoom, any Error>) -> CapturedRoom? {
-        if case .success(let room) = result, !room.walls.isEmpty { return room }
+        if case .success(let answer) = result, !answer.walls.isEmpty {
+            guard hasPlan, lacksMost(answer) else { return answer }
+            end = end ?? .notAll
+            return room
+        }
         if case .failure(let error) = result { ended(error) }
         guard hasPlan else {
             end = end ?? .noWalls
