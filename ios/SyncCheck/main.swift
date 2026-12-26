@@ -296,7 +296,7 @@ for hasLogins in [true, false] {
     await until("it waits") { sync.message != nil }
     check(sync.queue[0].office == "konto-1" && sync.waiting == 1, "it is known whose it is")
     await sync.signOut()
-    check(sync.words(for: sync.queue[0]) == "Väntar på att ni loggar in", "and nothing more is said about it when nobody is signed in")
+    check(sync.words(for: sync.queue[0]) == "Väntar på att du loggar in", "and nothing more is said about it when nobody is signed in")
 
     konto = "konto-2"
     Web.answer = web

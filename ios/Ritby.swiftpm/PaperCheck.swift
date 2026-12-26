@@ -22,7 +22,7 @@ nonisolated enum PaperFault: String, CaseIterable {
         case .cut: "Hela ritningen är inte med. Håll telefonen lite längre bort och ta om bilden."
         case .blurred: "Texten är suddig. Håll telefonen stilla och ta om bilden."
         case .dark: "Bilden är för mörk. Tänd en lampa och ta om bilden."
-        case .glare: "Det ligger en skugga eller ett blänk över ritningen. Flytta er lite och ta om bilden."
+        case .glare: "Det ligger en skugga eller ett blänk över ritningen. Flytta dig lite och ta om bilden."
         case .slanted: "Bilden är tagen för snett. Håll telefonen rakt över pappret och ta om bilden."
         case .small: "Ritningen är för liten på bilden för att texten ska gå att läsa. Gå närmare och ta om bilden."
         }

@@ -204,7 +204,7 @@ struct RedrawWaiting: View {
         case let left? where left > 40: "Klar om ungefär en minut. "
         default: "Strax klar. "
         }
-        return when + "Ni kan stänga, den ritas klar ändå."
+        return when + "Du kan stänga, den ritas klar ändå."
     }
 
     private var another: some View {

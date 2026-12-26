@@ -230,7 +230,7 @@ final class Sync {
         if scan.asks { return "Finns den redan på webben?" }
         if let why = scan.refusal { return why }
         if isOthers(scan) { return "Hör till ett annat kontor" }
-        if login == nil { return "Väntar på att ni loggar in" }
+        if login == nil { return "Väntar på att du loggar in" }
         return message ?? "Sparas"
     }
 

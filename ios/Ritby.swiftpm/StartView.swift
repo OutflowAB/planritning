@@ -55,7 +55,7 @@ struct StartView: View {
         } else if let house = workspace.redraws.houses.first(where: \.asks) ?? workspace.redraws.houses.first {
             note(words(for: house), { onRedraw(.kept(house.id)) }) { OldPaper(redraws: workspace.redraws, floor: house.floors[0].id) }
         } else if workspace.canScan, !sync.hasScanned {
-            Text("Gå långsamt längs väggarna och få med dörrar och fönster. Tryck på Klar när ni har gått hela varvet.")
+            Text("Gå långsamt längs väggarna och få med dörrar och fönster. Tryck på Klar när du har gått hela varvet.")
                 .font(.body)
                 .foregroundStyle(Color.ritbySoft)
                 .fixedSize(horizontal: false, vertical: true)

@@ -44,7 +44,7 @@ struct PaperCamera: View {
         .navigationTitle(title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(Feel.starts, trigger: presses)
-        .alert("Kameran gav ingen bild. Försök igen, eller välj en bild som ni redan har.", isPresented: $isLost) { Button("OK") {} }
+        .alert("Kameran gav ingen bild. Försök igen, eller välj en bild som du redan har.", isPresented: $isLost) { Button("OK") {} }
         .task { await open() }
         // The phone's settings may have been visited meanwhile.
         .onChange(of: scenePhase) { if scenePhase == .active, way == .isOff { Task { await open() } } }

@@ -148,13 +148,13 @@ struct PlansView: View {
     /// What stands there when there is no plan to show.
     @ViewBuilder private var empty: some View {
         if sync.login == nil {
-            Empty(words: "Logga in med samma konto som på webben, så ser ni kontorets planritningar.", action: "Logga in", onAction: onSignIn)
+            Empty(words: "Logga in med samma konto som på webben, så ser du kontorets planritningar.", action: "Logga in", onAction: onSignIn)
         } else if let trouble = library.trouble {
             Empty(words: trouble, action: "Försök igen") { Task { await library.refresh() } }
         } else if library.isFetched, workspace.canScan {
-            Empty(words: "Här samlas det ni skannar och fotar, och det finns på webben samtidigt.", action: "Starta skanning", onAction: onStart)
+            Empty(words: "Här samlas det du skannar och fotar, och det finns på webben samtidigt.", action: "Starta skanning", onAction: onStart)
         } else if library.isFetched {
-            Empty(words: "Här samlas det ni fotar och det kollegorna skannar, och det finns på webben samtidigt.", action: "Fota ritningen") { onRedraw(.new) }
+            Empty(words: "Här samlas det du fotar och det kollegorna skannar, och det finns på webben samtidigt.", action: "Fota ritningen") { onRedraw(.new) }
         } else {
             ProgressView().tint(Color.ritbySoft).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
