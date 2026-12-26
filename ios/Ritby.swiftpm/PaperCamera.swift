@@ -69,7 +69,7 @@ struct PaperCamera: View {
                     .accessibilityValue(seen.corners == nil ? "Letar efter ritningen" : "Ritningen är med")
             case .isOff:
                 VStack(spacing: 8) {
-                    Text("Kameran är avstängd för Ritby. Slå på den i Inställningar, eller välj en bild som ni redan har.")
+                    Text("Kameran är avstängd för Ritby. Slå på den i Inställningar, eller välj en bild.")
                         .foregroundStyle(Color.ritbyInk)
                         .multilineTextAlignment(.center)
                     Button("Öppna Inställningar") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }

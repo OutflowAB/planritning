@@ -172,6 +172,7 @@ struct RitbyHeader<Aside: View>: View {
 /// The margins of a page, and scrolling for whoever has set a text so large that it does not fit.
 struct RitbyPage<Content: View>: View {
     var top = 10.0
+    var side = 26.0
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -179,7 +180,7 @@ struct RitbyPage<Content: View>: View {
             ScrollView {
                 AsHighAsThePage(high: place.size.height) {
                     VStack(spacing: 0) { content }
-                        .padding(EdgeInsets(top: top, leading: 26, bottom: 16, trailing: 26))
+                        .padding(EdgeInsets(top: top, leading: side, bottom: 16, trailing: side))
                 }
             }
             .scrollBounceBehavior(.basedOnSize)

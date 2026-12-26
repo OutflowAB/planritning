@@ -37,7 +37,7 @@ struct AccountView: View {
                         .accessibilityElement(children: .combine)
                         LabeledContent(inStep) { if sync.waiting == 0, let time = sync.inStep { Text(When.words(for: time)) } }
                         // A web that does not count, or does not tell, has no row here.
-                        if let left = workspace.library.creditsLeft { LabeledContent("Krediter kvar", value: left.formatted()) }
+                        if let left = workspace.library.creditsLeft { LabeledContent("Credits kvar", value: left.formatted()) }
                     }
                     if workspace.access.hasPages {
                         Section {

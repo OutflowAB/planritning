@@ -85,7 +85,8 @@ struct PlansView: View {
                     .font(.subheadline)
                     .foregroundStyle(Color.ritbySoft)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(EdgeInsets(top: 4, leading: 26, bottom: 0, trailing: 26))
+                    .scenePadding(.horizontal)
+                    .padding(.top, 4)
             }
             LazyVGrid(columns: columns, spacing: 30) {
                 if search.isEmpty {
@@ -110,11 +111,12 @@ struct PlansView: View {
                     }
                 }
             }
-            .padding(EdgeInsets(top: 12, leading: 26, bottom: 30, trailing: 26))
+            .scenePadding(.horizontal)
+            .padding(EdgeInsets(top: 12, leading: 0, bottom: 30, trailing: 0))
             if found.isEmpty, !search.isEmpty, !library.hasMore {
                 Text("Ingen planritning med den adressen.")
                     .foregroundStyle(Color.ritbySoft)
-                    .padding(.horizontal, 26)
+                    .scenePadding(.horizontal)
             }
             if library.hasMore {
                 ProgressView()
@@ -146,7 +148,7 @@ struct PlansView: View {
     /// What stands there when there is no plan to show.
     @ViewBuilder private var empty: some View {
         if sync.login == nil {
-            Empty(words: "Logga in med samma konto som på webben, så ser ni kontorets planritningar här.", action: "Logga in", onAction: onSignIn)
+            Empty(words: "Logga in med samma konto som på webben, så ser ni kontorets planritningar.", action: "Logga in", onAction: onSignIn)
         } else if let trouble = library.trouble {
             Empty(words: trouble, action: "Försök igen") { Task { await library.refresh() } }
         } else if library.isFetched, workspace.canScan {
@@ -164,7 +166,7 @@ struct PlansView: View {
         let onAction: () -> Void
 
         var body: some View {
-            RitbyPage(top: 4) {
+            RitbyPage(top: 4, side: 20) {
                 Text(words)
                     .foregroundStyle(Color.ritbySoft)
                     .frame(maxWidth: .infinity, alignment: .leading)
