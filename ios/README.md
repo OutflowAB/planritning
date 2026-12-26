@@ -107,7 +107,7 @@ swiftc -swift-version 6 ios/Ritby.swiftpm/{ScanPlan,HomeModel,AddressParts}.swif
 
 ```bash
 swiftc -swift-version 6 -default-isolation MainActor \
-  ios/Ritby.swiftpm/{ScanPlan,WebAppClient,RitbyAPI,OfficeAPI,Outbox,Sync,Keychain,PairingLink,HomeModel}.swift \
+  ios/Ritby.swiftpm/{ScanPlan,WebAppClient,RitbyAPI,OfficeAPI,Outbox,Sync,Keychain,PairingLink,HomeModel,Plan}.swift \
   ios/SyncCheck/main.swift -o /tmp/sync-check && /tmp/sync-check
 ```
 

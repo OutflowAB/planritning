@@ -649,6 +649,21 @@ do {
 check(PairingLink("https://planritning.vercel.app/skannare/koppla#6KfiXJV2H1g8xkUDnVP1bA")?.secret == "6KfiXJV2H1g8xkUDnVP1bA", "our own code")
 check(PairingLink("https://planritning.vercel.app.fel.se/skannare/koppla#6KfiXJV2H1g8xkUDnVP1bA") == nil, "not somebody else's")
 
+// The floors of a house lie as one home. One scanned floor by floor has its entrance floor as number 50 and no count of its floors, and a
+// name that nobody has given goes by its place among those there are, as on the web.
+do {
+    func floor(_ id: Int, _ file: String, _ name: String? = nil) -> Plan {
+        Plan(id: id, filePath: "generated/\(file).png", address: "Ekvägen 12", floor: name, createdAt: .now, isScan: true, isFinished: true, isBegun: false, canDelete: false, thumb: "", sheet: "")
+    }
+    let scanned = Home.all(of: [floor(9, "blank-b-g3f9a1c2e77b0-f51-n99"), floor(8, "blank-a-g3f9a1c2e77b0-f50-n99", "Entréplan"), floor(7, "blank-c")])
+    check(scanned.map { $0.floors.map(\.id) } == [[8, 9], [7]], "one house with the lowest first, and one home by itself")
+    check(scanned[0].floors.map(scanned[0].name) == ["Entréplan", "Våning 2"], "got \(scanned[0].floors.map(scanned[0].name))")
+    let drawn = Home.all(of: [floor(6, "e-g0123456789ab-f2-n3"), floor(5, "d-g0123456789ab-f0-n3")])
+    check(drawn[0].floors.map(drawn[0].name) == ["Våning 1", "Våning 3"], "where the floors are counted, one that is gone leaves its number")
+    let alone = Home.all(of: [floor(4, "blank-d-g3f9a1c2e77b1-f50-n99")])[0]
+    check(alone.name(of: alone.floors[0]) == nil, "a house with one floor is a plan like any other")
+}
+
 // What went wrong is said in the app's own words.
 for lost in [URLError(.notConnectedToInternet) as any Error, WebAppError.network("Kunde inte nå webbappen.")] {
     check(lost.words == "Ingen kontakt med webben. Kontrollera nätet och försök igen.", "no contact, got \(lost.words)")

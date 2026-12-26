@@ -67,6 +67,9 @@ nonisolated extension Plan {
 }
 
 nonisolated extension FloorGroup {
+    /// What the web writes in place of `total` for a house whose floors come one by one.
+    static let notCounted = 99
+
     /// Which house a floor belongs to stands in the name of its file (lib/floor-groups.ts).
     init?(filePath: String) {
         guard let name = filePath.firstMatch(of: /-g([0-9a-f]{12})-f(\d{1,3})-n(\d{1,3})\.[a-z0-9]+$/),
@@ -88,7 +91,9 @@ nonisolated struct Home: Identifiable, Hashable {
     /// "Entréplan", or "Våning 2" when nobody has said what it is called. Nil for a home with one floor and no name for it.
     func name(of floor: Plan) -> String? {
         if let name = floor.floor { return name }
-        guard floors.count > 1, let place = floor.group?.position else { return nil }
+        guard floors.count > 1, let group = floor.group else { return nil }
+        // Scanned floor by floor, a house has no count of its floors, and its entrance floor is number 50.
+        let place = group.total == FloorGroup.notCounted ? floors.firstIndex { $0.id == floor.id } ?? 0 : group.position
         return "Våning \(place + 1)"
     }
 
