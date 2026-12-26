@@ -164,8 +164,8 @@ final class Sync {
 
     /// As soon as a scan is finished, before anybody has said what is to become of it. What comes back is what it is
     /// called in `queue` for as long as it is only here.
-    func keep(scan: Data, roomPlan: Data?, name: String?, isPartial: Bool = false) async throws -> String {
-        let file = try await outbox.keep(scan: scan, roomPlan: roomPlan, name: name, isPartial: isPartial)
+    func keep(scan: Data, roomPlan: Data?, name: String?, label: House.Label? = nil, isPartial: Bool = false) async throws -> String {
+        let file = try await outbox.keep(scan: scan, roomPlan: roomPlan, name: name, label: label, isPartial: isPartial)
         await count()
         hasScanned = true
         kept.set(true, forKey: Key.hasScanned)
@@ -186,6 +186,18 @@ final class Sync {
         await count()
     }
 
+    /// Which floor of which house it is, and what that floor is called.
+    func label(_ file: String, _ label: House.Label) async throws {
+        try await outbox.label(file, label)
+        await count()
+    }
+
+    /// What has been said about the scan since it was kept.
+    func change(_ file: String, scan: Data) async throws {
+        try await outbox.change(file, scan: scan)
+        await count()
+    }
+
     /// A quiet word about a scan that has not reached the office yet.
     func words(for scan: Outbox.Waiting) -> String {
         if scan.asks { return "Finns den redan på webben?" }
@@ -194,7 +206,8 @@ final class Sync {
         return message ?? "Sparas"
     }
 
-    private func count() async {
+    /// What lies in the queue, as it is now.
+    func count() async {
         let (queue, plans) = await (outbox.waitingScans(), outbox.plans)
         // In the same moment, so that no plan is ever away from the list.
         for scan in self.queue {

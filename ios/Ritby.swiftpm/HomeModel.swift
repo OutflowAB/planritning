@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 // A scan as something to draw: its walls cut where the doors and windows are, and put together at the
@@ -261,4 +262,28 @@ private extension ScanPlan.Wall {
             (start.x, end.x) = (x, x)
         }
     }
+}
+
+// MARK: - The names of the rooms
+
+extension HomeModel {
+    /// Where a name of this size can stand near the middle of its room without touching anything, and how much smaller it has to be
+    /// written there. `metre` is how long one is on the page.
+    nonisolated static func spot(for size: CGSize, near middle: CGPoint, clearOf things: [CGRect], metre: CGFloat) -> (at: CGPoint, scale: CGFloat) {
+        for scale: CGFloat in [1, 0.85, 0.7, 0.6] {
+            let (wide, high) = (size.width * scale + 3, size.height * scale)
+            let written = CGRect(x: -wide / 2, y: -high / 2, width: wide, height: high)
+            for step in steps {
+                let spot = CGPoint(x: middle.x + step.x * metre, y: middle.y + step.y * metre)
+                let words = written.offsetBy(dx: spot.x, dy: spot.y)
+                if !things.contains(where: { $0.intersects(words) }) { return (spot, scale) }
+            }
+        }
+        return (middle, 1)
+    }
+
+    /// Where it may move to, in metres and the nearest first.
+    private nonisolated static let steps: [CGPoint] = stride(from: CGFloat(-0.8), through: 0.8, by: 0.2)
+        .flatMap { x in stride(from: CGFloat(-0.8), through: 0.8, by: 0.2).map { CGPoint(x: x, y: $0) } }
+        .sorted { hypot($0.x, $0.y) < hypot($1.x, $1.y) }
 }

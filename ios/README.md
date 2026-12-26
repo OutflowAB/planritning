@@ -106,20 +106,14 @@ swiftc -swift-version 6 ios/Ritby.swiftpm/{ScanPlan,HomeModel,AddressParts}.swif
   med webben. De provas mot en låtsaswebb, utan nät och utan telefon:
 
 ```bash
-swiftc -swift-version 6 -default-isolation MainActor \
-  ios/Ritby.swiftpm/{ScanPlan,WebAppClient,RitbyAPI,OfficeAPI,Outbox,Sync,Keychain,PairingLink,HomeModel,Plan}.swift \
-  ios/SyncCheck/main.swift -o /tmp/sync-check && /tmp/sync-check
+ios/checks.sh SyncCheck
 ```
 
 - `OfficeLogo.swift` hämtar kontorets logga och har den kvar i telefonen. Den läser bilder som telefonen gör, så dess
   prov byggs för Mac Catalyst, som följer med Xcodes kommandoradsverktyg:
 
 ```bash
-sdk=$(xcrun --show-sdk-path); swiftc -swift-version 6 -default-isolation MainActor -parse-as-library \
-  -target arm64-apple-ios17.0-macabi -sdk $sdk -Fsystem $sdk/System/iOSSupport/System/Library/Frameworks \
-  -I $sdk/System/iOSSupport/usr/lib/swift -L $sdk/System/iOSSupport/usr/lib/swift \
-  ios/Ritby.swiftpm/{ScanPlan,WebAppClient,RitbyAPI,OfficeAPI,Outbox,Sync,Keychain,PairingLink,HomeModel,OfficeLogo}.swift \
-  ios/LogoCheck/LogoCheck.swift -o /tmp/logo-check && /tmp/logo-check
+ios/checks.sh LogoCheck
 ```
 
 - `Workspace.swift` håller det som sidorna delar: inloggningen, planerna, ritningarna som ritas om och
@@ -128,5 +122,8 @@ sdk=$(xcrun --show-sdk-path); swiftc -swift-version 6 -default-isolation MainAct
   ritat den. `PaperCheck.swift` avgör om bilden duger.
 - `WebPageView.swift` visar webbens egna sidor för mallen, kontoret, telefonerna och ritverktyget, utan
   webbens meny.
+
+`ios/checks.sh` utan namn kör alla prov som går utan telefon. Vad som är nytt i skanningen, och vad som ska provas på
+en riktig iPhone, står i `ios/ny-design/SKANNING.md`.
 
 Formatet beskrivs i `lib/floorplan/scan-import.ts`.

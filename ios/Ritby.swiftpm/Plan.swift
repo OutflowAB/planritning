@@ -37,7 +37,7 @@ nonisolated extension Plan {
     init(_ scan: Outbox.Waiting) {
         let time = Int(scan.file.prefix { $0.isNumber }) ?? 0
         self.init(
-            id: -time, address: scan.name, createdAt: Date(timeIntervalSince1970: Double(time) / 1000), isScan: true,
+            id: -time, address: scan.name, floor: scan.label?.floor, createdAt: Date(timeIntervalSince1970: Double(time) / 1000), isScan: true,
             isFinished: false, isBegun: false, canDelete: true, thumb: "", sheet: "", own: scan
         )
     }
@@ -63,7 +63,10 @@ nonisolated extension Plan {
         (try? Date(words.replacing(/\.\d+/, with: ""), strategy: .iso8601)) ?? .distantPast
     }
 
-    var group: FloorGroup? { filePath.flatMap(FloorGroup.init(filePath:)) }
+    /// The house it is a floor of. One that has not reached the office yet says it itself.
+    var group: FloorGroup? {
+        filePath.flatMap(FloorGroup.init(filePath:)) ?? own?.label.map { FloorGroup(run: $0.house.run, position: $0.house.level, total: FloorGroup.notCounted) }
+    }
 }
 
 nonisolated extension FloorGroup {

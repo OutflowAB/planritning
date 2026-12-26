@@ -20,7 +20,8 @@ actor Outbox {
     nonisolated struct Waiting: Identifiable, Equatable {
         var file: String
         var name: String?
-        var scan: ScanPlan
+        var sheet: SheetPlan
+        var scan: ScanPlan { sheet.scan }
         /// RoomPlan stopped before the whole home was scanned.
         var isPartial: Bool
         /// Somebody has looked at it and pressed "Spara". Until then it goes nowhere.
@@ -29,6 +30,8 @@ actor Outbox {
         var asks: Bool
         /// Why it was not taken. Then it waits for the person and not for the network.
         var refusal: String?
+        /// Which floor it is, and of which house. Nil for a home with one floor.
+        var label: House.Label?
         var id: String { file }
     }
 
@@ -57,25 +60,39 @@ actor Outbox {
     }
 
     /// As soon as the scan is finished. From here on it is safe. Returns what it is called, to follow it by.
-    func keep(scan: Data, roomPlan: Data?, name: String?, isPartial: Bool = false) throws -> String {
+    func keep(scan: Data, roomPlan: Data?, name: String?, label: House.Label? = nil, isPartial: Bool = false) throws -> String {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         // The time comes first in the name, for the oldest to come first. The files' own dates would need
         // a reason in PrivacyInfo.xcprivacy.
-        let file = "\(Int(Date.now.timeIntervalSince1970 * 1000))\(isPartial ? Self.partial : "")-\(UUID())"
+        var time = Int(Date.now.timeIntervalSince1970 * 1000)
+        // The floors of one walk are kept within the same millisecond, and the lowest is to come first.
+        let taken = Set(files().compactMap { Int($0.lastPathComponent.prefix { $0.isNumber }) })
+        while taken.contains(time) { time += 1 }
+        let file = "\(time)\(isPartial ? Self.partial : "")-\(UUID())"
         let place = folder.appending(path: "\(file).\(Step.kept)")
         do {
-            try RitbyAPI.body(scan: scan, roomPlan: roomPlan, name: name).write(to: place, options: .atomic)
+            try RitbyAPI.body(scan: scan, roomPlan: roomPlan, name: name, label: label).write(to: place, options: .atomic)
         } catch where roomPlan != nil {
             // A full phone may still have room for the scan itself, which is a hundredth of the rest.
-            try RitbyAPI.body(scan: scan, roomPlan: nil, name: name).write(to: place, options: .atomic)
+            try RitbyAPI.body(scan: scan, roomPlan: nil, name: name, label: label).write(to: place, options: .atomic)
         }
         return file
     }
 
     /// Another address. Also for one that is being sent just now: it is given its name when it has arrived.
-    func name(_ file: String, _ name: String?) throws {
+    func name(_ file: String, _ name: String?) throws { try rewrite(file) { try RitbyAPI.body($0, named: name) } }
+
+    /// What has been said about the scan since it was kept. Not when it has been saved, for then it may be on its way.
+    func change(_ file: String, scan: Data) throws { if isOpen(file) { try rewrite(file) { try RitbyAPI.body($0, scan: scan) } } }
+
+    /// Another floor was scanned, or this one was given another name.
+    func label(_ file: String, _ label: House.Label) throws { if isOpen(file) { try rewrite(file) { try RitbyAPI.body($0, label: label) } } }
+
+    private func isOpen(_ file: String) -> Bool { place(of: file).map { step(of: $0) == .kept } ?? false }
+
+    private func rewrite(_ file: String, _ change: (Data) throws -> Data) throws {
         guard let place = place(of: file) else { return }
-        let old = try Data(contentsOf: place), new = try RitbyAPI.body(old, named: name)
+        let old = try Data(contentsOf: place), new = try change(old)
         guard new != old else { return }
         do {
             try new.write(to: place, options: .atomic)
@@ -106,13 +123,16 @@ actor Outbox {
         files().reversed().compactMap { file in
             guard let request = request(in: file) else { return nil }
             return Waiting(
-                file: called(file), name: request.name, scan: request.scan, isPartial: called(file).contains(Self.partial),
-                isSaved: step(of: file) != .kept, asks: unsure.contains(called(file)), refusal: refused[called(file)]
+                file: called(file), name: request.name, sheet: request.scan, isPartial: called(file).contains(Self.partial),
+                isSaved: step(of: file) != .kept, asks: unsure.contains(called(file)), refusal: refused[called(file)], label: request.label
             )
         }
     }
 
-    private nonisolated struct Request: Decodable { var scan: ScanPlan, name: String? }
+    private nonisolated struct Request: Decodable {
+        var scan: SheetPlan, name: String?, floor: String?, house: House.Label.Place?, isOwnFloor: Bool?
+        var label: House.Label? { house.map { House.Label(floor: floor, house: $0, isOwnFloor: isOwnFloor) } }
+    }
     private func request(in file: URL) -> Request? {
         (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Request.self, from: $0) }
     }
@@ -224,7 +244,7 @@ actor Outbox {
     private func look(for file: URL, with api: RitbyAPI) async throws -> Found {
         // Only the cookie opens the old routes.
         guard api.token == nil, let data = try? Data(contentsOf: mark(of: called(file))),
-              let asked = try? JSONDecoder().decode(Asked.self, from: data), let scan = request(in: file)?.scan
+              let asked = try? JSONDecoder().decode(Asked.self, from: data), let scan = request(in: file)?.scan.scan
         else { return .cannotTell }
         guard let (plan, isSure) = try await api.scanAsBefore(like: scan, after: asked.newest) else { return .cannotTell }
         if let plan { return .there(plan) }

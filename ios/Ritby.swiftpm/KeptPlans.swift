@@ -18,7 +18,7 @@ actor KeptPlans {
 
     /// A plan as it is written. What was scanned here is written whole, so that this phone still can draw it.
     private nonisolated struct Kept: Codable {
-        nonisolated struct Own: Codable { var file: String, scan: ScanPlan, isPartial: Bool }
+        nonisolated struct Own: Codable { var file: String, scan: SheetPlan, isPartial: Bool }
         var id: Int, filePath: String?, address: String?, floor: String?, createdAt: Date
         var isScan: Bool, isFinished: Bool, isBegun: Bool, originalId: Int?, canDelete: Bool, thumb: String, sheet: String
         var own: Own?
@@ -27,14 +27,14 @@ actor KeptPlans {
             (id, filePath, address, floor, createdAt) = (plan.id, plan.filePath, plan.address, plan.floor, plan.createdAt)
             (isScan, isFinished, isBegun, originalId, canDelete) = (plan.isScan, plan.isFinished, plan.isBegun, plan.originalId, plan.canDelete)
             (thumb, sheet) = (plan.thumb, plan.sheet)
-            own = plan.drawing.map { Own(file: $0.file, scan: $0.scan, isPartial: $0.isPartial) }
+            own = plan.drawing.map { Own(file: $0.file, scan: $0.sheet, isPartial: $0.isPartial) }
         }
 
         var plan: Plan {
             Plan(
                 id: id, filePath: filePath, address: address, floor: floor, createdAt: createdAt, isScan: isScan, isFinished: isFinished,
                 isBegun: isBegun, originalId: originalId, canDelete: canDelete, thumb: thumb, sheet: sheet,
-                own: own.map { Outbox.Waiting(file: $0.file, name: address, scan: $0.scan, isPartial: $0.isPartial, isSaved: true, asks: false) }
+                own: own.map { Outbox.Waiting(file: $0.file, name: address, sheet: $0.scan, isPartial: $0.isPartial, isSaved: true, asks: false) }
             )
         }
     }

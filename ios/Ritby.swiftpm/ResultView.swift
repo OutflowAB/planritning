@@ -1,29 +1,37 @@
 import SwiftUI
 
-/// The finished scan on its sheet: one looks at it, puts the address right, and saves it. That is all there is to it: a saved scan
+/// The finished scan on its sheet: one looks at it, puts right what is not, and saves it. That is all there is to it: a saved scan
 /// lies among the plans at once, and gets to the office by itself.
 struct ResultView: View {
-    let home: HomeModel
+    let house: HouseInHand
+    /// Another question is up.
+    var isOpen = true
     var office: String? = nil
     let address: String
     /// The address is what the phone thinks, and nobody has said that it is right.
     let isGuess: Bool
-    /// RoomPlan stopped by itself, so a part of the home may be missing.
-    let limitReached: Bool
     var trouble: String? = nil
     let onEditAddress: () -> Void
     /// With where the paper lies on the screen, for it to fly from there.
     let onSave: (CGRect) -> Void
-    /// Nil on a phone that cannot scan.
-    let onScanAgain: (() -> Void)?
+    /// What needs the camera. Nil on a phone that cannot scan.
+    let onMore: More?
+
+    struct More {
+        let floor, room, again: () -> Void
+    }
 
     @State private var paper = CGRect.zero
 
     var body: some View {
         RitbyPage(top: 0) {
-            // A house with several floors has them here side by side, see `FloorPapers`.
-            PlanSheet(home: home, address: address, isGuess: isGuess, office: office, onEditAddress: onEditAddress)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { paper = $0 }
+            FloorSheets(house: house, isOpen: isOpen) { floor in
+                PlanSheet(
+                    home: SheetOnPage(floor.steps.now).home, steps: Bindable(floor).steps, isOpen: isOpen && floor === house.inFront,
+                    isOnTheGround: floor.level <= House.entrance, address: address, isGuess: isGuess, office: office, onEditAddress: onEditAddress
+                )
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if floor === house.inFront { paper = $0 } }
+            }
                 .frame(minHeight: 300, maxHeight: .infinity)
                 .padding(EdgeInsets(top: 6, leading: 0, bottom: 18, trailing: 0))
                 // The paper comes from under the buttons, and never lies over them.
@@ -37,11 +45,19 @@ struct ResultView: View {
                 .contentTransition(.opacity)
                 .animation(Motion.says, value: under.words)
                 .padding(.bottom, 18)
-            // "En våning till" and "Ett rum till" come here, side by side and .ritbyQuiet.
+            if let onMore {
+                // On top of each other when the text is large.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { more(onMore) }
+                    VStack(spacing: 12) { more(onMore) }
+                }
+                .buttonStyle(.ritbyQuiet)
+                .padding(.bottom, 12)
+            }
             Button("Spara") { onSave(paper) }
                 .buttonStyle(.ritbyMain)
-            if let onScanAgain {
-                Button("Skanna om", action: onScanAgain)
+            if let onMore {
+                Button("Skanna om", action: onMore.again)
                     .buttonStyle(.ritbyWords)
                     .padding(.top, 6)
             }
@@ -50,11 +66,17 @@ struct ResultView: View {
         .onAppear { AccessibilityNotification.Announcement("Skanningen är klar").post() }
     }
 
-    /// One line, so that the paper lies still whatever is said under it.
+    @ViewBuilder private func more(_ more: More) -> some View {
+        Button("En våning till", action: more.floor).lineLimit(1)
+        Button("Ett rum till", action: more.room).lineLimit(1)
+    }
+
+    /// One thing at a time, so that the paper lies still whatever is said under it.
     private var under: (words: String, isLoud: Bool) {
         if let trouble { return (trouble, true) }
-        if limitReached { return ("Skanningen blev för stor och stoppades. Det som hann skannas är med. Skanna resten för sig.", true) }
+        guard let floor = house.inFront else { return ("", false) }
+        if let words = floor.end?.words ?? floor.note ?? floor.steps.now.question { return (words, true) }
         if isGuess { return (address.contains(where: \.isNumber) ? "Stämmer adressen? Tryck för att ändra." : "Vilket nummer? Tryck på adressen.", true) }
-        return (home.contents, false)
+        return (floor.facts.words ?? HomeModel(floor.steps.now.scan).contents, false)
     }
 }

@@ -159,12 +159,12 @@ struct PaperPile: View {
 }
 
 extension HomeModel {
-    private static var made: [String: HomeModel] = [:]
+    private static var made: [String: (scan: ScanPlan, home: HomeModel)] = [:]
     /// Put together once for each scan, and not every time that a page is drawn.
     static func of(_ scan: Outbox.Waiting) -> HomeModel {
-        if let known = made[scan.file] { return known }
+        if let known = made[scan.file], known.scan == scan.scan { return known.home }
         let home = HomeModel(scan.scan)
-        made[scan.file] = home
+        made[scan.file] = (scan.scan, home)
         return home
     }
 }

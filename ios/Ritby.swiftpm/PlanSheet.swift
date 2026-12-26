@@ -5,6 +5,11 @@ import SwiftUI
 /// up again and turns with the finger.
 struct PlanSheet: View {
     let home: HomeModel
+    /// To press on. Without it the plan is only looked at.
+    var steps: Binding<SheetSteps>? = nil
+    var isOpen = true
+    /// The floor lies on the ground, so what is outside it may be a terrace.
+    var isOnTheGround = true
     var address: String
     /// The address is what the phone thinks, and nobody has said that it is right.
     var isGuess = false
@@ -27,7 +32,14 @@ struct PlanSheet: View {
         GeometryReader { paper in
             let wide = paper.size.width
             VStack(spacing: 0) {
-                HomeDrawing(home: home, turn: .degrees(turned + pulled.width * 0.4), lying: down * (1 - gotUp))
+                Group {
+                    let (turn, lying) = (Angle.degrees(turned + pulled.width * 0.4), down * (1 - gotUp))
+                    if let steps {
+                        SheetDrawing(steps: steps, turn: turn, lying: lying, isOpen: isOpen, isOnTheGround: isOnTheGround)
+                    } else {
+                        HomeDrawing(home: home, turn: turn, lying: lying)
+                    }
+                }
                     .padding(EdgeInsets(top: wide * 0.13, leading: wide * 0.11, bottom: wide * 0.05, trailing: wide * 0.11))
                     .contentShape(Rectangle())
                     .gesture(getsUp, including: comesUp && !reducesMotion ? .all : .subviews)

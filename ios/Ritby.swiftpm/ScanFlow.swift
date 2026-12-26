@@ -20,19 +20,12 @@ struct ScanFlow: View {
 
     private enum Phase {
         case scanning
-        case finished(Finished)
+        case finished(HouseInHand)
+        /// On the way to another floor of the same home, or to more of the same floor.
+        case going(HouseInHand, toRoom: Bool)
         /// The room is scanned, but there was no room for it on the phone.
         case unsaved(CapturedRoom)
-        case failed(String)
-    }
-
-    /// It is on the phone's disk from the moment it is shown.
-    private struct Finished {
-        /// What the queue calls it.
-        var file: String
-        var home: HomeModel
-        /// To share by hand.
-        var files: [URL]
+        case failed(ScanEnd)
     }
 
     private enum Question { case leave, again }
@@ -41,10 +34,12 @@ struct ScanFlow: View {
     @State private var stopRequested = false
     /// It has worked on the scan for so long that one must be able to give up.
     @State private var isSlow = false
-    /// Set when the scan ended on RoomPlan's size limit, so the result says it is partial.
-    @State private var limitReached: Bool
+    /// What has been found so far, and why it ended if nobody pressed "Klar".
+    @State private var walk = ScanWalk()
     /// A new scan is a new camera view.
     @State private var round = 0
+    /// What is scanned now is more of a home that lies on the phone already. One comes back to it whatever happens here.
+    @State private var next: HouseInHand.Next?
 
     @State private var address: String
     /// Written by the person.
@@ -65,12 +60,11 @@ struct ScanFlow: View {
     init(sync: Sync, finder: AddressFinder, start: Scanning = .new, canScan: Bool = true, onSaved: @escaping (Landing.Paper) -> Void) {
         (self.sync, self.finder, self.canScan, self.onSaved) = (sync, finder, canScan, onSaved)
         guard case .kept(let scan) = start else {
-            (_phase, _limitReached) = (State(initialValue: .scanning), State(initialValue: false))
+            _phase = State(initialValue: .scanning)
             (_address, _isOwnAddress, _isHere) = (State(initialValue: ""), State(initialValue: false), State(initialValue: true))
             return
         }
-        _phase = State(initialValue: .finished(Finished(file: scan.file, home: .of(scan), files: Self.toShare(scan.scan))))
-        _limitReached = State(initialValue: scan.isPartial)
+        _phase = State(initialValue: .finished(HouseInHand(scan, sync: sync)))
         (_address, _isOwnAddress, _isHere) = (State(initialValue: scan.name ?? ""), State(initialValue: true), State(initialValue: false))
     }
 
@@ -80,8 +74,32 @@ struct ScanFlow: View {
             switch phase {
             case .scanning:
                 camera.transition(.opacity)
-            case .finished(let scan):
-                NavigationStack { result(scan) }.transition(.opacity)
+            case .finished(let house):
+                NavigationStack {
+                    if let joining = house.joining {
+                        JoinView(house: house, joining: joining)
+                            .background { RitbyGround() }
+                            .toolbar { close(house.keepApart) }
+                    } else {
+                        result(house)
+                    }
+                }
+                .transition(.opacity)
+            case .going(let house, let toRoom):
+                NavigationStack {
+                    Group {
+                        if toRoom {
+                            RitbyMessage(
+                                title: "Ett rum till", message: "Börja i ett rum som redan är med. Gå sedan vidare till det nya.", action: "Fortsätt skanna"
+                            ) { if let next = house.nextRoom() { scanMore(next) } }
+                        } else {
+                            NextFloorView(house: house, onStart: scanMore)
+                        }
+                    }
+                    .background { RitbyGround() }
+                    .toolbar { close { phase = .finished(house) } }
+                }
+                .transition(.opacity)
             case .unsaved(let room):
                 message(
                     "Telefonen är full", "Bostaden är skannad men inte sparad än. Stäng inte Ritby. Frigör lite plats i telefonen och kom tillbaka hit, så sparas den.",
@@ -90,7 +108,7 @@ struct ScanFlow: View {
                 // Back from where the room was made.
                 .onChange(of: scenePhase) { if scenePhase == .active { keep(room) } }
             case .failed(let why):
-                message("Skanningen misslyckades", why, action: "Försök igen", onAction: scanAgain)
+                message(why.page.title, why.page.words, action: "Skanna igen", onAction: scanAgain)
             }
         }
         .preferredColorScheme(.dark)
@@ -107,8 +125,10 @@ struct ScanFlow: View {
             isPresented: Binding { question != nil } set: { if !$0 { question = nil } }, titleVisibility: .visible, presenting: question
         ) { question in
             if isScanning {
-                Button("Avbryt skanningen", role: .destructive, action: leave)
-                Button("Fortsätt skanna", role: .cancel) {}
+                // Only when it has worked on the scan for long.
+                if stopRequested, walk.hasPlan { Button("Behåll det som är skannat") { finish(.failure(CancellationError())) } }
+                Button("Avbryt skanningen", role: .destructive, action: goBack)
+                Button(stopRequested ? "Vänta" : "Fortsätt skanna", role: .cancel) {}
             } else if question == .again {
                 Button("Skanna om", role: .destructive) {
                     throwAway()
@@ -116,15 +136,16 @@ struct ScanFlow: View {
                 }
                 Button("Avbryt", role: .cancel) {}
             } else {
-                if case .finished(let scan) = phase { Button("Spara") { save(scan, from: nil) } }
+                if case .finished(let house) = phase { Button("Spara") { save(house, from: nil) } }
                 Button("Släng skanningen", role: .destructive) {
                     throwAway()
-                    leave()
+                    goBack()
                 }
                 Button("Avbryt", role: .cancel) {}
             }
         } message: { question in
-            if isUnsaved { Text("Stänger du nu är den borta.") } else if question == .again { Text("Den här skanningen slängs då.") }
+            if isUnsaved { Text("Stänger du nu är den borta.") } else if question == .again { Text(hasFloors ? "Alla våningar slängs då." : "Den här skanningen slängs då.") }
+            else if isScanning, next != nil { Text("Det du har skannat innan är kvar.") }
         }
         .cameraIsOff($isCameraOff)
         // The address may come a moment after the scan is done.
@@ -132,15 +153,21 @@ struct ScanFlow: View {
             if isHere, !isOwnAddress, !isDecided { address = finder.suggestion ?? "" }
         }
         // What stands on the sheet is what is kept, should the app be closed now.
-        .onChange(of: address) { writeAddress() }
+        .onChange(of: address) {
+            walk.draft.name = name
+            writeAddress()
+        }
     }
 
     private var isScanning: Bool { if case .scanning = phase { true } else { false } }
+    private var hasFloors: Bool { if case .finished(let house) = phase { house.floors.count > 1 } else { false } }
     private var isUnsaved: Bool { if case .unsaved = phase { true } else { false } }
 
     private var camera: some View {
         ZStack(alignment: .bottom) {
-            RoomCaptureScreen(stopRequested: stopRequested, onFinish: finish, onLimitReached: { limitReached = true })
+            RoomCaptureScreen(
+                stopRequested: stopRequested, showsModel: !LivePlan.isOn, onProgress: walk.saw, onSession: walk.feed.begin, onFinish: finish, onEndedEarly: walk.ended
+            )
                 .ignoresSafeArea()
                 .id(round)
             Button(stopRequested ? "Bearbetar…" : "Klar") {
@@ -156,6 +183,19 @@ struct ScanFlow: View {
                 .opacity(stopRequested && !isSlow ? 0 : 1)
                 .padding(.leading, 16)
         }
+        .overlay(alignment: .topTrailing) {
+            HomeLampButton(isOver: stopRequested)
+                .buttonStyle(RoundOnCamera())
+                .padding(.trailing, 16)
+                .id(round)
+        }
+        .overlay { if LivePlan.isOn { LivePlanPaper(feed: walk.feed, isOver: stopRequested).id(round) } }
+        .overlay(alignment: .bottomLeading) {
+            SaysInTime(area: { [walk] in walk.area }, isOver: stopRequested)
+                .padding(EdgeInsets(top: 0, leading: 16, bottom: 102, trailing: 150))
+                .id(round)
+        }
+        .modifier(EndsWhenLeft(walk: walk, stopRequested: $stopRequested))
         // A home takes longer to walk through than the phone waits before it goes dark.
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -169,29 +209,35 @@ struct ScanFlow: View {
         NavigationStack {
             RitbyMessage(title: title, message: words, action: action, onAction: onAction)
                 .background { RitbyGround() }
-                .toolbar { close { if isUnsaved { question = .leave } else { leave() } } }
+                .toolbar { close { if isUnsaved { question = .leave } else { goBack() } } }
         }
     }
 
-    private func result(_ scan: Finished) -> some View {
+    private func result(_ house: HouseInHand) -> some View {
         ResultView(
-            home: scan.home,
+            house: house,
+            isOpen: !isEditingAddress && question == nil && !isDecided,
             office: sync.office,
             address: address,
             isGuess: !isOwnAddress && !address.isEmpty,
-            limitReached: limitReached,
             trouble: trouble,
             onEditAddress: { isEditingAddress = true },
-            onSave: { save(scan, from: $0) },
-            onScanAgain: canScan ? { scanAgain() } : nil
+            onSave: { save(house, from: $0) },
+            onMore: canScan ? .init(
+                floor: { withCamera { phase = .going(house, toRoom: false) } }, room: { withCamera { phase = .going(house, toRoom: true) } }, again: scanAgain
+            ) : nil
         )
         .background { RitbyGround() }
         .toolbar {
             close { question = .leave }
-            if !scan.files.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu("Mer", systemImage: "ellipsis") {
-                        ShareLink(items: scan.files) { Label("Dela skanningen som fil", systemImage: "square.and.arrow.up") }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if let floor = house.inFront { SheetUndo(steps: Bindable(floor).steps) }
+                Menu("Mer", systemImage: "ellipsis") {
+                    if house.floors.count == 1, let other = house.otherWay {
+                        Button(other.words, systemImage: "square.stack") { Task { await house.divide(other.cut) } }
+                    }
+                    if let files = house.inFront?.shared, !files.isEmpty {
+                        ShareLink(items: files) { Label("Dela skanningen som fil", systemImage: "square.and.arrow.up") }
                     }
                 }
             }
@@ -206,45 +252,66 @@ struct ScanFlow: View {
     }
 
     /// The camera first: with it switched off nothing on the page is given up for a scan that cannot be made.
+    private func withCamera(_ go: @escaping () -> Void) {
+        Task { if await Camera.isAllowed() { go() } else { isCameraOff = true } }
+    }
+
     private func scanAgain() {
-        Task {
-            guard await Camera.isAllowed() else {
-                isCameraOff = true
-                return
-            }
+        withCamera {
             switch phase {
             case .finished: question = .again
-            case .failed: startOver()
-            case .scanning, .unsaved: break
+            case .failed: if let next { scanMore(next) } else { startOver() }
+            case .scanning, .unsaved, .going: break
             }
         }
     }
 
     private func leave() {
         finder.end()
+        // Away because somebody said so, or safe already.
+        Task { [walk] in await walk.finish() }
         dismiss()
     }
 
+    /// From a scan that came to nothing: to the floors that are there already, if there are any.
+    private func goBack() {
+        guard let house = next?.house else { return leave() }
+        Task { [walk] in await walk.finish() }
+        (phase, next) = (.finished(house), nil)
+    }
+
     private func throwAway() {
-        guard case .finished(let scan) = phase else { return }
+        guard case .finished(let house) = phase else { return }
         isDecided = true
-        Task { await sync.discard(scan.file) }
+        Task { await house.throwAway() }
     }
 
     private func startOver() {
-        (stopRequested, isSlow, limitReached, isDecided) = (false, false, false, false)
+        begin()
+        (address, isOwnAddress, isHere) = ("", false, true)
+        Task { await finder.begin() }
+    }
+
+    private func scanMore(_ more: HouseInHand.Next) {
+        begin()
+        next = more
+        (walk.draft.name, walk.draft.beside) = (name, more.beside)
+    }
+
+    private func begin() {
+        (stopRequested, isSlow, walk, next, isDecided, trouble) = (false, false, ScanWalk(), nil, false, nil)
         round += 1
         phase = .scanning
-        (address, isOwnAddress, isHere, trouble) = ("", false, true, nil)
-        Task { await finder.begin() }
     }
 
     private func finish(_ result: Result<CapturedRoom, any Error>) {
         guard isScanning else { return }
         finder.end()
-        switch result {
-        case .success(let room): keep(room)
-        case .failure(let error): phase = .failed(error.localizedDescription)
+        if let room = walk.best(of: result) {
+            keep(room)
+        } else {
+            Task { [walk] in await walk.finish() }
+            phase = .failed(walk.end ?? .noWalls)
         }
     }
 
@@ -252,15 +319,14 @@ struct ScanFlow: View {
     private func keep(_ room: CapturedRoom) {
         guard !isKeeping else { return }
         isKeeping = true
+        let house = next?.house ?? HouseInHand(sync: sync)
+        house.address = name
         Task {
             do {
-                let scan = ScanPlan(capturedRoom: room)
-                let file = try await sync.keep(scan: scan.jsonData(), roomPlan: try? JSONEncoder().encode(room), name: name, isPartial: limitReached)
-                // Only for sharing by hand, so it is no matter if there is no room for them.
-                let files = (try? ScanFiles(room: room)).map { [$0.plan, $0.roomPlan] } ?? Self.toShare(scan)
-                let home = HomeModel(scan)
+                try await house.add(room, next?.goal, end: walk.end)
+                await walk.finish()
                 // From the camera's picture to the dark table, where the home then stands.
-                withAnimation(.easeInOut(duration: 0.35)) { phase = .finished(Finished(file: file, home: home, files: files)) }
+                withAnimation(.easeInOut(duration: 0.35)) { (phase, next) = (.finished(house), nil) }
                 // The address may have come while it was being written.
                 writeAddress()
             } catch {
@@ -276,34 +342,24 @@ struct ScanFlow: View {
     }
 
     private func writeAddress() {
-        guard case .finished(let scan) = phase, !isDecided else { return }
-        Task { try? await sync.name(scan.file, name) }
+        guard case .finished(let house) = phase, !isDecided else { return }
+        house.address = name
     }
 
     /// It is on the disk already. All that is left is to say that it is right.
-    private func save(_ scan: Finished, from paper: CGRect?) {
+    private func save(_ house: HouseInHand, from paper: CGRect?) {
         guard !isDecided else { return }
         (isDecided, trouble) = (true, nil)
         Task {
             do {
-                try await sync.name(scan.file, name)
-                try await sync.save(scan.file)
+                try await house.save()
                 finder.end()
-                onSaved(Landing.Paper(id: scan.file, face: .plan(scan.home, address: name ?? "", office: sync.office), from: paper ?? .zero))
+                guard let floor = house.inFront else { return leave() }
+                let face = Landing.Paper.Face.plan(HomeModel(floor.steps.now.scan), address: name ?? "", office: sync.office)
+                onSaved(Landing.Paper(id: house.id, face: face, from: paper ?? .zero))
             } catch {
                 (isDecided, trouble) = (false, "Det gick inte att spara. Försök igen.")
             }
-        }
-    }
-
-    /// For a scan from another day, whose own files are gone.
-    private static func toShare(_ scan: ScanPlan) -> [URL] {
-        let file = FileManager.default.temporaryDirectory.appending(path: "skanning.json")
-        do {
-            try scan.jsonData().write(to: file)
-            return [file]
-        } catch {
-            return []
         }
     }
 }
