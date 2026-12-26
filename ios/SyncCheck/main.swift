@@ -459,6 +459,15 @@ do {
     check(held.contains(true), "time is asked for")
 }
 
+// Today's web has no list to give, but it has answered, and the account page says so.
+do {
+    Web.answer = older
+    let sync = Phone().open()
+    try await sync.signIn(email: "a@b.se", password: "x")
+    await sync.refresh()
+    check(sync.hasNoList && sync.inStep != nil, "in step")
+}
+
 // Today's web, before the new one is out: signs in and sends as version 1.0 does.
 do {
     Web.answer = older

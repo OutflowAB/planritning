@@ -321,7 +321,8 @@ final class Sync {
         } catch let failure as APIFailure where failure.needsLogin {
             forget(api, failure.message)
         } catch let failure as APIFailure where failure.isOlderWeb {
-            hasNoList = true
+            // It has answered, though it has no list to give.
+            (hasNoList, inStep) = (true, .now)
         } catch {
             // Asked again in a while.
         }

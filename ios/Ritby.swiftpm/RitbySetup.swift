@@ -42,7 +42,8 @@ extension AboutPhone {
 
 /// Around the app's first view: sends when the app comes to the front and when the network is back.
 struct KeepsInSync: ViewModifier {
-    let sync: Sync
+    let workspace: Workspace
+    private var sync: Sync { workspace.sync }
     @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
@@ -51,7 +52,10 @@ struct KeepsInSync: ViewModifier {
                 if phase == .active { sync.sendNow() }
             }
             .task {
-                for await path in NWPathMonitor() where path.status == .satisfied { sync.sendNow() }
+                for await path in NWPathMonitor() where path.status == .satisfied {
+                    sync.sendNow()
+                    workspace.redraws.goOn()
+                }
             }
     }
 }

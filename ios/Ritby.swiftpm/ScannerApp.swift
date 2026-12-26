@@ -17,7 +17,7 @@ struct ScannerApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(workspace: workspace)
-                .modifier(KeepsInSync(sync: workspace.sync))
+                .modifier(KeepsInSync(workspace: workspace))
         }
     }
 }
