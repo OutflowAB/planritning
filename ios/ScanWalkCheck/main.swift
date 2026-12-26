@@ -78,6 +78,7 @@ func check(_ condition: Bool, _ message: String, line: Int = #line) {
         await wait()
         var drafted = await left()
         check(drafted.count == 1 && drafted[0].floors[0].walls.count == 8, "the newest is on the disk as soon as the app is left")
+        check(drafted[0].surfaces?.map(\.count) == [2], "with the ground of both rooms")
         check(one.isCut, "and it is known that it was")
         one.cut()
         one.ended(Failed.worldTrackingFailure)

@@ -9,6 +9,8 @@ nonisolated struct ScanDraft: Codable, Equatable {
     var begun = Date.now
     /// One for each floor, the lowest first. Nearly always one.
     var floors: [ScanPlan]
+    /// All the ground RoomPlan saw of each of them, in as many pieces as it came. A plan holds only the first piece.
+    var surfaces: [[[PlanPoint]]]?
     /// Which of them the scan began on.
     var began = 0
     /// The address, as far as it is known.
@@ -20,6 +22,13 @@ nonisolated struct ScanDraft: Codable, Equatable {
     static let pause = 10.0
     /// Fewer walls than this is somebody who opened the camera and thought better of it. Not a home to be asked about.
     static let leastWalls = 3
+
+    /// What there is to write, one of each for every floor.
+    struct Seen {
+        var plans: [ScanPlan]
+        var surfaces: [[[PlanPoint]]]?
+        var began = 0
+    }
 
     var isWorthKeeping: Bool { floors.contains { $0.walls.count >= Self.leastWalls } }
 }
@@ -36,7 +45,7 @@ final class DraftKeeper {
     private let begun = Date.now
     private let pause: Double
     private var tried: ContinuousClock.Instant?
-    private var written: [ScanPlan]?
+    private var written: ScanDraft?
     private var writing: Task<Void, Never>?
     private var isEnded = false
 
@@ -45,22 +54,22 @@ final class DraftKeeper {
     }
 
     /// Called as often as RoomPlan has something new.
-    func saw(_ floors: @escaping @MainActor () async -> (plans: [ScanPlan], began: Int)) {
+    func saw(_ floors: @escaping @MainActor () async -> ScanDraft.Seen) {
         // One at a time: a slow disk is not given more to do.
         guard !isEnded, writing == nil else { return }
         if let tried, tried.duration(to: .now) < .seconds(pause) { return }
         tried = .now
         writing = Task { [folder, id] in
             defer { writing = nil }
-            let (plans, began) = await floors()
-            let draft = ScanDraft(begun: begun, floors: plans, began: began, name: name, beside: beside)
-            guard draft.isWorthKeeping, draft.floors != written else { return }
-            if await folder.write(draft, of: id) { written = draft.floors }
+            let seen = await floors()
+            let draft = ScanDraft(begun: begun, floors: seen.plans, surfaces: seen.surfaces, began: seen.began, name: name, beside: beside)
+            guard draft.isWorthKeeping, draft != written else { return }
+            if await folder.write(draft, of: id) { written = draft }
         }
     }
 
     /// The app may be closed any moment now, so this is written whenever the last one was, and after one that is being written.
-    func sawLast(_ floors: @escaping @MainActor () async -> (plans: [ScanPlan], began: Int)) {
+    func sawLast(_ floors: @escaping @MainActor () async -> ScanDraft.Seen) {
         Task {
             await writing?.value
             tried = nil
@@ -142,9 +151,11 @@ extension Sync {
             var house = known
             let labels = house.take(House.levels(of: draft.floors.count, began: draft.began, at: place?.level ?? House.entrance), among: others)
             var files: [String] = []
-            for (floor, label) in zip(draft.floors, labels) {
+            for (index, label) in labels.enumerated() {
+                let grounds = draft.surfaces.flatMap { $0.indices.contains(index) && !$0[index].isEmpty ? $0[index] : nil }
+                let sheet = SheetPlan(draft.floors[index], floors: grounds)
                 let isAlone = place == nil && labels.count == 1
-                guard let file = try? await keep(scan: SheetPlan(floor).jsonData(), roomPlan: nil, name: draft.name, label: isAlone ? nil : label, isPartial: true) else { break }
+                guard let file = try? await keep(scan: sheet.jsonData(), roomPlan: nil, name: draft.name, label: isAlone ? nil : label, isPartial: true) else { break }
                 // The app was closed between the two steps the last time, so it is there already.
                 let scan = queue.first { $0.file == file }?.scan
                 if let before = queue.first(where: { $0.file != file && !files.contains($0.file) && $0.isPartial && $0.scan == scan }) {

@@ -27,7 +27,7 @@ func home(_ walls: Int, _ shift: Double = 0) -> ScanPlan {
     )
 }
 extension DraftKeeper {
-    func saw(_ plan: @escaping @MainActor () -> ScanPlan) { saw { (plans: [plan()], began: 0) } }
+    func saw(_ plan: @escaping @MainActor () -> ScanPlan) { saw { .init(plans: [plan()]) } }
 }
 
 let root = URL(filePath: CommandLine.arguments[1]), drafts = root.appending(path: "Utkast"), queue = root.appending(path: "Skickas")
@@ -44,7 +44,7 @@ if CommandLine.arguments.last == "write" {
     var n = 0
     while true {
         n += 1
-        keeper.saw { [n] in (plans: [home(60, Double(n)), home(40, Double(n))], began: 0) }
+        keeper.saw { [n] in .init(plans: [home(60, Double(n)), home(40, Double(n))]) }
         try await Task.sleep(for: .microseconds(200))
     }
 }
@@ -65,7 +65,7 @@ check(made == 2 && files(drafts).count == 1, "again after the pause, in the same
 
 // The app is left right after that: the last is written without a pause, also when another is being written.
 keeper.saw { seen(home(7)) }
-keeper.sawLast { (plans: [seen(home(8))], began: 0) }
+keeper.sawLast { .init(plans: [seen(home(8))]) }
 await wait(40)
 check(await DraftFolder(folder: drafts).leftOvers().first?.draft.floors[0].walls.count == 8, "the last one is there at once")
 
@@ -110,6 +110,13 @@ for _ in 0..<2 {
     check(sync.queue.filter { $0.name == "Glasgatan 1" }.map(\.sheet.unseen) == [[3]], "the fourth side is asked about, on one sheet")
 }
 
+// RoomPlan gives the ground of each room by itself. All of it comes along, or a home of two rooms has the area of one.
+let pieces = [corners, corners.map { PlanPoint(x: $0.x + 5, y: $0.y) }]
+await DraftFolder(folder: drafts).write(ScanDraft(floors: [glass], surfaces: [pieces], name: "Golvgatan 2"), of: UUID())
+sync = open()
+await sync.keepLeftOvers(from: DraftFolder(folder: drafts))
+check(sync.queue.first { $0.name == "Golvgatan 2" }?.sheet.floors.count == 2, "both pieces of the ground")
+
 // Finished: it is gone, also when it was being written, and does not come back.
 for n in 0..<200 {
     let keeper = DraftKeeper(in: folder, pause: 0)
@@ -117,7 +124,7 @@ for n in 0..<200 {
     if n % 2 == 0 { await Task.yield() }
     await keeper.end()
     keeper.saw { home(9) }
-    keeper.sawLast { (plans: [home(9)], began: 0) }
+    keeper.sawLast { .init(plans: [home(9)]) }
 }
 await wait(100)
 check(files(drafts).isEmpty, "\(files(drafts).count) came back")
