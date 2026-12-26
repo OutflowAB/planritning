@@ -92,7 +92,9 @@ extension SheetPlan: nonisolated Codable {
     }
 
     nonisolated func encode(to encoder: any Encoder) throws {
-        let isInParts = floors.count > 1
+        // With glass switched off the file is the one from before: the first surface and nothing of the others. A sheet that was joined
+        // has no such surface.
+        let isInParts = floors.count > 1 && (ScanParts.glass || scan.floor == nil)
         var rooms = scan.rooms
         // Nor the only room's outline, which it would take for the floor.
         if isInParts, rooms.count == 1 { rooms[0].outline = nil }

@@ -32,6 +32,21 @@ let glass = ScanPlan(
     doors: [opening(4, 1, 0.8), opening(0, 1, 0.9)], windows: [opening(2, 0.8, 1.4)], openings: [],
     rooms: [room("Vardagsrum", 2.5, 2), room("Sovrum", 6.5, 2)], objects: [], floor: box(0, 0, 8, 4)
 )
+func json(_ sheet: SheetPlan) throws -> [String: Any] { try JSONSerialization.jsonObject(with: sheet.jsonData()) as! [String: Any] }
+let parts = SheetPlan(glass, floors: [box(0, 0, 5, 4), box(5, 0, 3, 4)])
+// With glass switched off nothing is asked, and the file is the one from before: the first surface of the floor, whatever more there is.
+guard ScanParts.glass else {
+    let file = try json(parts)
+    check(parts.scan == glass && parts.unseen.isEmpty && parts.question == nil, "the scan is left as it is")
+    check((file["floor"] as? [Any])?.count == 4 && file["floors"] == nil && file["outdoors"] == nil, "nor is there anything new in the file: \(file.keys.sorted())")
+    // Two scans that were put together have no first surface, and one of the two would give a wall where they meet.
+    var joined = glass
+    joined.floor = nil
+    let both = try json(SheetPlan(joined, floors: parts.floors))
+    check(both["floor"] == nil && (both["floors"] as? [Any])?.count == 2, "both surfaces of a joined sheet")
+    print("SheetCheck: OK, with glass switched off")
+    exit(0)
+}
 for degrees in [0.0, 17, 44, 45, 46, 123, 200] {
     let sheet = SheetPlan(turned(glass, degrees, p(3, -2)))
     check(sheet.unseen == [5] && near(sheet.length(of: 5), 5), "the glass is found, and nothing else: \(degrees)")
@@ -140,7 +155,6 @@ let placed = SheetOnPage(SheetPlan(turned(whole, 30)).placing("Balkong", outside
 check(placed.target(at: placed.outdoors[0].there.middle, within: 0.7) == .outdoors(0) && placed.home.size.x * placed.home.size.y > 40, "on the balcony, which has its place on the paper")
 
 // The file: what is agreed with the web, and readable for the app as it was.
-func json(_ sheet: SheetPlan) throws -> [String: Any] { try JSONSerialization.jsonObject(with: sheet.jsonData()) as! [String: Any] }
 var file = try json(asked)
 check((file["walls"] as! [[String: Any]]).map { $0["unseen"] as? Bool } == [nil, nil, nil, nil, nil, true] && file["floors"] == nil, "unseen on the wall, and nothing that is not needed")
 check((file["outdoors"] as? [Any])?.isEmpty == true, "and that there is no balcony, for a file that does not say so is one from version 1.0")
@@ -155,7 +169,6 @@ check(again.outdoors.count == 1 && again.unseen.isEmpty && again.scan == answere
 let (saved, unasked) = (SheetOnPage.finished(again), SheetOnPage.finished(asked))
 check(saved.outdoors.map(\.there.name) == ["Balkong"] && saved.home.doors.count == 3 && !saved.outdoors[0].edges.isEmpty, "the balcony is there, and the door out to it")
 check(unasked.unseen.isEmpty && unasked.outdoors.isEmpty && unasked.home.blocks.count > SheetOnPage(asked).home.blocks.count, "nothing is dashed, and the wall is there")
-let parts = SheetPlan(glass, floors: [box(0, 0, 5, 4), box(5, 0, 3, 4)])
 file = try json(parts)
 let read = try JSONDecoder().decode(SheetPlan.self, from: parts.jsonData())
 check(file["floor"] == nil && (file["floors"] as? [Any])?.count == 2 && read == parts, "two floor surfaces")
