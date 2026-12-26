@@ -1,7 +1,11 @@
 # Ritby (iOS)
 
-Skanna en bostad med en LiDAR-iPhone, se planen på sitt ark och spara den. Den ligger bland
-planritningarna i appen med en gång, och går till kontoret av sig själv så fort det finns nät.
+Skanna en bostad, eller fota en gammal ritning och få den omritad. Planen ligger bland planritningarna i
+appen med en gång, och på webben så fort det finns nät.
+
+Att skanna kräver en iPhone med LiDAR (iPhone 12 Pro eller en senare Pro). Allt annat fungerar på varje
+iPhone med iOS 17. Där handlar första sidan om gamla ritningar i stället, och ingen knapp leder till något
+som telefonen inte kan.
 
 ## Första gången
 
@@ -17,7 +21,8 @@ planritningarna i appen med en gång, och går till kontoret av sig själv så f
    → lita på ditt utvecklarkonto. Kör igen.
 
 Med ett gratis Apple-ID slutar appen fungera efter 7 dagar — kör den från Xcode igen.
-RoomPlan fungerar inte i simulatorn.
+RoomPlan fungerar inte i simulatorn. Där visar sig appen som på en telefon utan LiDAR, och resten går att
+prova.
 
 ## Skanna och spara
 
@@ -34,6 +39,17 @@ RoomPlan fungerar inte i simulatorn.
    - `skanning-….json` är filen att importera.
    - `skanning-…-roomplan.json` är RoomPlans egna rådata, för att kontrollera konverteringen mot
      riktiga skanningar.
+
+## En gammal ritning
+
+1. **Fota en gammal ritning** på första sidan. På en telefon utan LiDAR heter knappen **Fota ritningen**, och
+   under den ligger **Välj bild eller PDF**.
+2. Telefonen hittar pappret, rätar upp det och tittar på bilden. Är den suddig, mörk, sned eller avklippt
+   säger den det, och man kan ta om den eller använda den ändå. Alla gränser ligger i `PaperLimits.swift`.
+3. Första gången frågar appen om bilden får skickas till en AI-tjänst (App Review Guidelines, 5.1.2). Svaret
+   gäller tills man loggar ut.
+4. **En våning till** lägger fler våningar i samma hus. Man kan stänga appen medan det ritas.
+5. När den nya planen är klar jämför man den med den gamla och trycker på **Godkänn** eller **Rita om igen**.
 
 ### Testa mot en server på ditt eget nätverk
 
@@ -94,5 +110,12 @@ swiftc -swift-version 6 -default-isolation MainActor \
   ios/Ritby.swiftpm/{ScanPlan,WebAppClient,RitbyAPI,OfficeAPI,Outbox,Sync,Keychain,PairingLink,HomeModel}.swift \
   ios/SyncCheck/main.swift -o /tmp/sync-check && /tmp/sync-check
 ```
+
+- `Workspace.swift` håller det som sidorna delar: inloggningen, planerna, ritningarna som ritas om och
+  kontorets logga. Där står också om telefonen kan skanna.
+- `Redraws.swift` sparar en fotad ritning på disken och skickar den, en våning i taget, tills webben har
+  ritat den. `PaperCheck.swift` avgör om bilden duger.
+- `WebPageView.swift` visar webbens egna sidor för mallen, kontoret, telefonerna och ritverktyget, utan
+  webbens meny.
 
 Formatet beskrivs i `lib/floorplan/scan-import.ts`.

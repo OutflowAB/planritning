@@ -1,27 +1,38 @@
-# Appens nya design
+# Ritby på iPhone, att granska
 
-Till Rodan. Det här är ett förslag från Anton på hur appen kan se ut och fungera runt skanningen. Grenen heter `app-ny-design` och utgår från din senaste commit på `main` (`d9d080c`). Inget är sammanfogat: du bestämmer vad som ska med, och du får ändra vad du vill.
+Till Rodan. Det här är Antons förslag på hela appen runt din skanning. Grenen heter `app-ny-design` och utgår från din senaste commit på `main` (`d9d080c`). Du bestämmer vad som ska med, och du får ändra vad du vill.
 
 ![Sidorna](bilder.jpg)
 
+## Så är den tänkt
+
+Det man gör ute i en bostad ligger först: skanna, och fota en gammal ritning. Allt annat som webben kan finns också, men längre bak.
+
+- **Skanna.** Ett tryck till kameran. När man är klar ligger planen på sitt ark med adressen på. **Spara**, och den lägger sig bland de andra. Den finns på webben i samma stund, eller så fort det finns nät. Ingen behöver skicka något.
+- **Planritningar.** Allt kontoret har, både det som skannats och det som ritats om, med det nyaste först. Dela som PDF eller bild, byt adress, bläddra mellan våningar, jämför med den gamla, redigera, ta bort.
+- **Konto.** Kontorets logga, om allt är synkat, credits kvar, och vägen till mallen, kontoret och telefonerna.
+- **En gammal ritning** fotas i appen, eller väljs bland bilder och filer. Telefonen hittar pappret, rätar upp det och säger till innan bilden skickas om den är suddig, mörk, sned eller avklippt. "Använd ändå" finns alltid. Flera våningar blir ett hus. Medan den ritas går det att stänga appen.
+
+### En iPhone utan LiDAR
+
+Den får samma app, men första fliken heter **Ny** och handlar om gamla ritningar. Där finns ingen knapp som slutar i ett nej. Kollegornas skanningar, godkännandet, delningen och kontot är som på en Pro. Telefonen frågas på ett enda ställe, `Workspace.onThisPhone()` i `RitbySetup.swift`.
+
 ## Orört
 
-Skanningen är din och exakt som förut: `RoomCaptureScreen.swift`, `RoomPlanExport.swift`, `ScanPlan.swift`, `MeshSummary.swift`, `ScanFiles.swift` och `WebAppClient.swift`. Bundle-id, team, versionsnummer och länkflaggan är också orörda.
+Skanningen är din: `RoomCaptureScreen.swift`, `RoomPlanExport.swift`, `ScanPlan.swift`, `MeshSummary.swift`, `ScanFiles.swift` och `WebAppClient.swift`. Bundle-id, team, versionsnummer och länkflaggan är också orörda.
 
-## Nytt
+## Vad som har ändrats sedan du sist såg grenen
 
-- **Tre flikar:** Skanna, Skanningar och Konto. Menyn är Apples egen `TabView`, så den blir Liquid Glass på iOS 26 av sig själv. Knapparna har glas där det finns och vanliga ytor på iOS 17 och 18.
-- **Planen på ett ark** när skanningen är klar. Hemmet står först som en modell och lägger sig sedan ner till planen.
-- **Adressen kommer av sig själv.** Appen frågar Apples kartor var man är medan man skannar. Är platsen osäker föreslås bara gatan. Adressen följer med skanningen och hamnar på planritningen så fort den nya webben är ute. Dagens webb tar emot planen men inte adressen.
-- **Inget försvinner.** Skanningen sparas i telefonen så fort den är klar, innan någon har tryckt på något. Man kan skanna flera hem och skicka dem senare från fliken Skanningar. Är nätet borta när man skickar går den iväg av sig själv när nätet är tillbaka, även om appen har varit stängd.
-- **Inget kommer dubbelt.** Den nya webben känner igen en skanning på dess id. Dagens webb gör inte det, så där skickas inget igen av sig självt om svaret uteblev. Appen ber en titta under Skannare först.
-- **Avstängd kamera** ger en fråga med en väg till Inställningar, i stället för en svart ruta.
-- **Skärmen slocknar inte** medan man skannar.
-- **En inloggning.** Samma e-post och lösenord som på webben, en gång. Den som redan är inloggad i 1.0 är det fortfarande efter uppdateringen.
-- **Listan** med allt kontoret har skannat. Dra i en rad för att döpa om eller ta bort.
-- **Svenska systemord.** Appen är deklarerad som engelsk i dag, så iOS skriver "Cancel" och App Store säger "engelska". `CFBundleLocalizations` i `Info.plist` rättar det.
+Grenen på GitHub stod på `82903bd`. Sedan dess:
 
-`ContentView.swift` och `ScannerApp.swift` är omskrivna. `PlanPreview.swift` och `SendToWebAppView.swift` är ersatta och borttagna.
+- `ScansView.swift` är borta. Listan är nu `PlansView.swift`, och en plan öppnas i `PlanView.swift`.
+- `ScanFlow.swift`, `ResultView.swift` och `StartView.swift` är omgjorda: "Skicka till kontoret" heter nu **Spara**.
+- `Outbox.swift`, `Sync.swift` och `RitbyAPI.swift` skiljer på en skanning som är sparad och en som bara är klar. En klar skanning som ingen har sparat ligger kvar på första sidan.
+- Omritningen är ny: `RedrawFlow`, `RedrawWaiting`, `ReviewView`, `Redraws` och `Paper…`-filerna. Gränserna för en bra bild ligger samlade i `PaperLimits.swift`.
+- `Workspace.swift` håller ihop allt som sidorna delar. `OfficeAPI.swift` är webbens vägar för planer och omritning.
+- Webbens sidor för mallen, kontoret, telefonerna och ritverktyget öppnas i appen med `WebPageView.swift` och `WebPagePart.swift`.
+- `Moments.swift` har alla rörelser och all känsla i handen på ett ställe. Den som har slagit på Minska rörelse får lugna övergångar.
+- `OfficeLogo.swift` hämtar kontorets logga från `/api/app/v1/logo` och lägger den på arket, på första sidan och i Konto.
 
 ## Titta på den
 
@@ -31,34 +42,76 @@ git switch app-ny-design
 open ios/Ritby.swiftpm
 ```
 
-Kör den på din iPhone som vanligt. Vill du bara läsa ändringarna: varje commit är en del för sig och går att bygga för sig.
+Kör den på din iPhone som vanligt. Varje commit är en del för sig.
 
-Den fungerar mot dagens webb. Då skickar den som 1.0 gör, och fliken Skanningar hänvisar till Skannare på webben. Resten slås på när Anton har lagt ut den nya webben och kört databasändringen.
+## Vad webben behöver
 
-## Prova det här på en riktig iPhone
+| | Dagens webb | Nya webben |
+|---|---|---|
+| Skanna och spara | ja | ja |
+| Fota en gammal ritning | ja | ja, när `POST /api/app/v1/session` finns |
+| Färdiga planritningar i listan | ja | ja, när `POST /api/app/v1/session` finns |
+| Mallen, kontoret, telefonerna och ritverktyget | nej, raderna syns inte | ja, när `POST /api/app/v1/session` finns |
+| Kontorets logga och credits | nej, namnet står där i stället | ja |
 
-Appen är byggd och klickad igenom på en Mac, med en låtsaskamera och en låtsaswebb. Den har aldrig körts på en iPhone. Det här behöver du alltså se själv:
+`POST /api/app/v1/session` växlar telefonens egen inloggning mot en kort kaka, så att den når samma vägar som webbläsaren. Anton ser till att den finns innan appen släpps. Saknas den säger appen det med ord och visar skanningarna som vanligt.
 
-1. Frågan om platsen kommer första gången, och sedan frågan om kameran. Säg nej till kameran en gång och se att du kommer till Inställningar.
-2. Skanningen startar, stoppar och startar om som förut, även efter Ny skanning.
-3. Adressen stämmer inomhus. Gränserna är `sureOfNumber` och `sureOfStreet` i `AddressFinder.swift`.
-4. Koden från Skannare går att läsa (`CodeReader.swift`).
-5. Glaset på iOS 26, och samma sidor på en iPhone med iOS 17 eller 18.
-6. Stor text i Inställningar, och VoiceOver.
-7. Flygplansläge när du skickar, stäng appen, slå på nätet och öppna den igen.
-8. Skanna, tryck på Klar och döda appen direkt när arket syns. Skanningen ska ligga under Skanningar.
-9. Tryck på Skicka och lås telefonen. Skanningen ska komma fram ändå, och bara en gång.
-10. Skanna ett helt hem utan att röra skärmen. Den ska inte slockna.
+## Prova på en iPhone med LiDAR
 
-Provet för synken och provet för ritningen körs utan telefon. Kommandona står i `ios/README.md`.
+Appen är byggd och klickad igenom på en Mac, med en låtsaskamera och en låtsaswebb. Den har aldrig körts på en iPhone. Det här behöver alltså en människa se.
+
+**Skanningen**
+
+- [ ] Första gången kommer frågan om platsen och sedan om kameran. Säg nej till kameran en gång: du ska få en väg till Inställningar.
+- [ ] Skanningen startar, stoppar och startar om som förut, också efter **Skanna om**.
+- [ ] Skanna ett helt hem utan att röra skärmen. Den ska inte slockna.
+- [ ] Adressen stämmer inomhus. Gränserna är `sureOfNumber` och `sureOfStreet` i `AddressFinder.swift`.
+- [ ] Tryck på **Klar** och döda appen när arket syns. Skanningen ska ligga på första sidan: "… är inte sparad än".
+- [ ] **Spara** i flygplansläge. Planen ligger i listan med "Väntar på nät". Stäng appen, slå på nätet, öppna den: planen går iväg av sig själv, en gång.
+- [ ] Tryck på **Spara** och lås telefonen direkt. Den ska komma fram ändå.
+
+**En gammal ritning**
+
+- [ ] Fota tio till tjugo riktiga ritningar, i olika ljus och på olika bord. Säger appen till när den ska, och låter den bli när bilden är bra? Gränserna i `PaperLimits.swift` är mätta på bilder från en dator och behöver troligen justeras.
+- [ ] Skärpan nära pappret, och en ritning som fotas med telefonen på sidan.
+- [ ] **Bilder**: välj en, flera på en gång, och en som bara finns i iCloud. **Filer**: en PDF med flera sidor.
+- [ ] Rita om en riktig ritning hela vägen, stäng appen under tiden och kom tillbaka.
+
+**Fingrar och känsla**
+
+- [ ] Nyp, dubbeltryck och dra i en plan. Bläddra mellan våningar när planen är förstorad.
+- [ ] Dra i ljuset mellan den gamla och den nya ritningen.
+- [ ] Håll fingret på en plan i listan: menyn. Dela till Mail, AirDrop och **Spara bild**.
+- [ ] Det känns i handen när arket landar, när en bild är dålig och när något är godkänt. Rörelserna är jämna.
+- [ ] Glaset på iOS 26, och samma sidor på en iPhone med iOS 17 eller 18.
+- [ ] Stor text i Inställningar, VoiceOver och Minska rörelse.
+
+**Inloggning och webbens sidor**
+
+- [ ] Logga in med e-post, logga ut, och logga in med koden från Skannare på webben.
+- [ ] När du loggar ut är kontorets planer borta ur telefonen, och frågan om AI-tjänsten kommer igen nästa gång.
+- [ ] Öppna **Er mall** från Konto: tangentbordet, filfältet för loggan och svep tillbaka. Öppna **Redigera** på en plan.
+
+## Prova på en iPhone utan LiDAR
+
+En vanlig iPhone, till exempel 13, 14, 15 eller 16 utan Pro.
+
+- [ ] Första fliken heter **Ny**, och ingenstans finns det en knapp för att skanna.
+- [ ] Appen frågar aldrig om platsen.
+- [ ] Dra i ljuset på pappret på första sidan.
+- [ ] **Fota ritningen** öppnar kameran. **Välj bild eller PDF** öppnar bilder eller filer direkt, och stängs väljaren är man tillbaka på första sidan.
+- [ ] En kollegas skanning syns under Planritningar, öppnas och går att dela.
+- [ ] Rita om en ritning hela vägen och godkänn den.
+- [ ] En liten telefon (iPhone SE): allt får plats, också med stor text.
 
 ## Innan den går till Apple
 
-- `Package.swift`: kamerans text nämner nu koden också. Platsens text ligger i `Info.plist`. Versionsnumret väljer du.
-- App Privacy har fått tre rader till: Device ID, Precise Location och Environment Scanning. Se `ios/APP_PRIVACY_AND_REVIEW.md`, där texten till granskaren också är ny.
-- Texterna till App Store i `ios/STORE_LISTING.md` säger Ritby i stället för Redraw. De som ligger ute behöver bytas, bilderna också.
-- `/integritet` nämner platsen och telefonens id i den nya webben. Den måste vara ute innan appen skickas in till Apple.
+- Versionsnumret i `Package.swift` väljer du.
+- App Privacy och texten till granskaren ligger i `ios/APP_PRIVACY_AND_REVIEW.md`. Nytt är bilderna av gamla ritningar och vägen för en granskare utan Pro.
+- Texterna till App Store ligger i `ios/STORE_LISTING.md`. De som ligger ute säger Redraw och behöver bytas, bilderna också.
+- `/integritet` på webben måste säga att ritningar fotas och väljs i appen, och att en AI-tjänst ritar om dem. Den måste vara ute innan appen skickas in.
+- Nya webben, databasändringen `database/2026-12-24-app-devices.sql` och `POST /api/app/v1/session` ska vara på plats innan uppdateringen släpps.
 
 ## När du är nöjd
 
-Säg till Anton eller öppna en pull request från `app-ny-design` till `main`. Vill du ändra något, ändra direkt i grenen. `vercel.json` finns för att en push hit inte ska starta en deploy av webben.
+Säg till Anton, eller öppna en pull request från `app-ny-design` till `main`. Vill du ändra något, ändra direkt i grenen. `vercel.json` finns för att en push hit inte ska starta en deploy av webben.

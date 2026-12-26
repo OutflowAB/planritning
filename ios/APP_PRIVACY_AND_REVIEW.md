@@ -30,9 +30,11 @@ Notes for filling it in:
 - Supabase and OpenAI process data for you. Apple counts that as your own collection, which
   the rows above already cover.
 - Camera frames and LiDAR readings are processed on the phone and only leave it as the scan the
-  user chooses to send.
-- **Photos or Videos** is the picture of an old drawing that the user has drawn again. It is sent when
-  the user taps the button for it, and the web service draws the new plan from it.
+  user has saved.
+- **Photos or Videos** is the picture of an old floor plan that the user has drawn again. The app asks before
+  the first one is sent, and says that an external AI service draws the new plan (App Review Guidelines,
+  5.1.2). The answer is kept on the phone until the user signs out, and then it is asked again. In the app the
+  service has no name; the policy at `/integritet` is where the company is named, so check that it is.
 
 **Privacy Policy URL:** `https://planritning.vercel.app/integritet`
 
@@ -53,48 +55,62 @@ remove that key and answer the question again.
 
 ```
 Ritby is a companion app for the Ritby web service, used by real-estate brokers at
-SkandiaMäklarna to turn a room scan into a floor plan. It scans a room with the iPhone's LiDAR
-sensor (Apple RoomPlan) and sends the result to the web service.
+SkandiaMäklarna to make floor plans. It scans a room with the iPhone's LiDAR sensor (Apple
+RoomPlan), and it photographs an old paper floor plan and has it drawn again. What it makes is
+kept together with the office's other plans on the web service.
 
 ACCOUNTS
 Logins are issued by the customer's organisation; the service has no sign-up and no individual
 accounts. The app has no purchases. The demo login above is a normal user login for a separate
 demo instance of the web service with no customer data.
 
-HOW TO TEST
-1. Open the app and tap "Starta skanning". A LiDAR-equipped device (iPhone 12 Pro or later Pro model) is required. On other devices the app shows a message that
-   scanning is not supported.
-2. The first time, the app asks for the location, to suggest the home's address. Both answers work.
-3. Walk slowly around a room, pointing the camera at walls, doors and windows, then tap "Klar".
-   The app shows the plan and keeps the scan on the phone. Tap the address to change it.
-4. Tap "Spara". The plan lies among the others under "Planritningar". Open "Konto", enter the demo email
-   and the demo password and tap "Logga in". The plan is then sent by itself.
-5. The plan appears under "Skannare" at https://planritning.vercel.app after logging in with the same
-   account.
+NO PRO IPHONE IS NEEDED
+Scanning a room needs LiDAR (iPhone 12 Pro or a later Pro model). On every other iPhone the app has
+no scanning button at all, and its first page is about old floor plans. Everything else is the same.
 
-If you don't have a LiDAR device, a screen recording of steps 1-5 is available at [video-länk]
-(or attached).
+HOW TO TEST ON ANY IPHONE
+1. Open "Konto", tap "Logga in" and sign in with the demo account.
+2. On the first page tap "Fota ritningen" (on a Pro: "Fota en gammal ritning") and photograph a floor
+   plan, or tap "Välj bild eller PDF" (on a Pro: "Bilder" or "Filer" beside the shutter) and choose one.
+   A sample floor plan to use is attached.
+3. The first time, the app says that an external AI service draws the plan, and asks. Tap "Godkänn och
+   fortsätt". The drawing takes a minute or two. The app may be closed meanwhile.
+4. Tap "Godkänn". The plan lies first under "Planritningar", where it can be shared, renamed and compared
+   with the old one.
+
+HOW TO TEST SCANNING, ON A PRO IPHONE
+1. Tap "Starta skanning". The first time, the app asks for the location, to suggest the home's address.
+   Both answers work.
+2. Walk slowly around a room, pointing the camera at walls, doors and windows, then tap "Klar". The plan
+   comes up on a sheet. Tap the address to change it.
+3. Tap "Spara". The plan lies among the others under "Planritningar", and in the web service after logging
+   in at https://planritning.vercel.app with the same account.
+
+A screen recording of a scan is available at [video-länk] (or attached).
 
 PERMISSIONS
-- Camera: used by RoomPlan to measure the room, to photograph an old floor plan, and to read the QR code that signs a phone in without
-  a password ("Skanna koden i stället").
+- Camera: to photograph an old floor plan, to measure a room with RoomPlan, and to read the QR code that
+  signs a phone in without a password ("Skanna koden i stället").
 - Location while using the app: only during a scan, to suggest the home's address. The coordinates are
-  not sent to us. The address is, together with the scan, once the user has saved it and is signed in. Without the permission it is typed by
-  hand.
+  not sent to us. The address is, together with the scan, once the user has saved it and is signed in.
+  Without the permission it is typed by hand. A phone without LiDAR is never asked.
+- Photos, adding only: when the user chooses to save a plan as a picture. Pictures are chosen with the
+  system's own picker, so the app never sees the rest of the library.
 - Local network: only in our own development builds.
 
-No scan leaves the phone until the user taps the send button, and an unsent one can be thrown away
-under "Planritningar". A phone that is signed in also tells its
-office its name, model, app and system version and how many scans are waiting, when it signs in, when
-the app is opened or gets its network back, and when it sends. There is no advertising, analytics or
-tracking.
+No scan leaves the phone until the user has tapped "Spara" and is signed in, and one that is still waiting
+can be thrown away under "Planritningar". No picture of a drawing leaves it before the user has agreed to
+it. Signing out takes that back. A phone that is signed in also tells its office its name, model, app and
+system version and how many scans are waiting, when it signs in, when the app is opened or gets its network
+back, and when it sends. There is no advertising, analytics or tracking.
 ```
 
 **Contact:** name, phone and email of someone at Outflow AB who can answer during review.
 
 ## 4. Before you submit
 
-- Make the demo account, and confirm it receives a scan end to end.
-- Record the screen-recording video (step 4 above matters most, since reviewers often have no
-  LiDAR device). Host it unlisted or attach it in App Store Connect.
+- Make the demo account, and confirm that it receives a scan and a redrawn plan end to end. The demo
+  office needs credits enough for the reviewer.
+- Attach a sample floor plan that we may show, and a screen recording of a scan. Reviewers often have no
+  LiDAR device; everything else they can now try themselves.
 - Check that the web app address works from a normal network and is HTTPS.
