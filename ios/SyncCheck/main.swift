@@ -657,6 +657,19 @@ do {
     check(RitbyAPI.session.configuration.urlCache == nil, "nor anything that the system has kept of the web's answers")
 }
 
+// The app is taken away from the phone and put back: the keychain is still there, and the settings are not. Nobody is signed in.
+for hasEmail in [true, false] {
+    Web.answer = whole
+    let phone = Phone()
+    let sync = phone.open()
+    if hasEmail { try await sync.signIn(email: "a@b.se", password: "x") } else { try await sync.connect(to: sync.server, with: .digits("123456")) }
+    check(phone.open().login != nil, "closed and opened it is signed in")
+    let id = phone.keychain.load(UUID.self, "installation")
+    for key in ["webAppEmail", "officeName", "officeId", "hasScanned"] { phone.kept.removeObject(forKey: key) }
+    check(phone.open().login == nil && phone.keychain.load(Login.self, "login") == nil, "put back it is not")
+    check(id != nil && phone.keychain.load(UUID.self, "installation") == id, "and it is the same phone at the office")
+}
+
 // In version 1.0 everybody wrote the web's address. What was written wrong there cannot be seen in this one, so it does not count.
 do {
     let phone = Phone(address: "https://planritning.versel.app")

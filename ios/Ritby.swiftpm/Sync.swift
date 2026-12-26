@@ -91,6 +91,12 @@ final class Sync {
         (office, officeId) = (kept.string(forKey: Key.office), kept.string(forKey: Key.officeId))
         hasScanned = kept.bool(forKey: Key.hasScanned)
         login = keychain.load(Login.self, "login")
+        // The keychain is still there when the app has been taken away and put back, and the settings are not. Whoever signs in leaves
+        // an e-mail or the name of an office there. Then this is a new start, and nobody is signed in.
+        if login != nil, email.isEmpty, office == nil, !kept.bool(forKey: Key.signedIn) {
+            login = nil
+            keychain.save(login, "login")
+        }
         if login == nil, kept.bool(forKey: Key.signedIn) {
             login = Login(server: WebAppClient.address(from: address) ?? Self.webApp, token: nil)
             keychain.save(login, "login")
