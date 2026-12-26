@@ -22,6 +22,12 @@ final class ScanWalk {
 
     private static func floors(of room: CapturedRoom) async -> (plans: [ScanPlan], began: Int) { ([ScanPlan(capturedRoom: room)], 0) }
 
+    /// About how large the home is so far. Nil until RoomPlan has found a floor.
+    var area: Double? {
+        let area = room.map { HomeFacts.joinedArea(of: HomeFacts.floors(of: $0)) } ?? 0
+        return area > 0 ? area : nil
+    }
+
     /// The first thing that went wrong is the reason. What follows from it is not.
     func ended(_ error: any Error) { end = end ?? ScanEnd(error) }
 

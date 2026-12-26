@@ -20,5 +20,6 @@ check HomeModelCheck $A/{ScanPlan,HomeModel,AddressParts}.swift
 check SyncCheck $app $queue
 check ScanDraftCheck $app $queue $A/ScanDraft.swift
 check ScanWalkCheck $room $queue $A/{ScanDraft,ScanEnd,ScanWalk,RoomCaptureScreen,RoomPlanExport,HomeFacts,RoomPlanFacts}.swift
+check ScanLimitsCheck $A/ScanLimits.swift
 check HomeFactsCheck $app $A/{ScanPlan,HomeFacts}.swift
 exit $failed

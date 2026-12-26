@@ -158,6 +158,11 @@ struct ScanFlow: View {
                 .opacity(stopRequested && !isSlow ? 0 : 1)
                 .padding(.leading, 16)
         }
+        .overlay(alignment: .bottomLeading) {
+            SaysInTime(area: { [walk] in walk.area }, isOver: stopRequested)
+                .padding(EdgeInsets(top: 0, leading: 16, bottom: 102, trailing: 150))
+                .id(round)
+        }
         .modifier(EndsWhenLeft(walk: walk, stopRequested: $stopRequested))
         // A home takes longer to walk through than the phone waits before it goes dark.
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
