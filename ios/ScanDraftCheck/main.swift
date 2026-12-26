@@ -65,7 +65,7 @@ check(made == 2 && files(drafts).count == 1, "again after the pause, in the same
 
 // The app is left right after that: the last is written without a pause, also when another is being written.
 keeper.saw { seen(home(7)) }
-keeper.sawLast { .init(plans: [seen(home(8))]) }
+await keeper.sawLast { .init(plans: [seen(home(8))]) }
 await wait(40)
 check(await DraftFolder(folder: drafts).leftOvers().first?.draft.floors[0].walls.count == 8, "the last one is there at once")
 
@@ -124,7 +124,7 @@ for n in 0..<200 {
     if n % 2 == 0 { await Task.yield() }
     await keeper.end()
     keeper.saw { home(9) }
-    keeper.sawLast { .init(plans: [home(9)]) }
+    await keeper.sawLast { .init(plans: [home(9)]) }
 }
 await wait(100)
 check(files(drafts).isEmpty, "\(files(drafts).count) came back")

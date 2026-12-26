@@ -36,6 +36,8 @@ struct ScanFlow: View {
     @State private var isSlow = false
     /// What has been found so far, and why it ended if nobody pressed "Klar".
     @State private var walk = ScanWalk()
+    /// For the draft to get to the disk although the phone has been put away.
+    @State private var writing = TimeToFinish(called: "Spara skanningen")
     /// A new scan is a new camera view.
     @State private var round = 0
     /// What is scanned now is more of a home that lies on the phone already. One comes back to it whatever happens here.
@@ -199,7 +201,7 @@ struct ScanFlow: View {
                     .id(round)
             }
         }
-        .modifier(EndsWhenLeft(walk: walk, stopRequested: $stopRequested))
+        .modifier(EndsWhenLeft(walk: walk, stopRequested: $stopRequested, time: writing.hold))
         // A home takes longer to walk through than the phone waits before it goes dark.
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }

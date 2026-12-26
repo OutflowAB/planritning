@@ -68,13 +68,13 @@ final class DraftKeeper {
         }
     }
 
-    /// The app may be closed any moment now, so this is written whenever the last one was, and after one that is being written.
-    func sawLast(_ floors: @escaping @MainActor () async -> ScanDraft.Seen) {
-        Task {
-            await writing?.value
-            tried = nil
-            saw(floors)
-        }
+    /// The app may be closed any moment now, so this is written whenever the last one was, and after one that is being written. It is on
+    /// the disk when this comes back.
+    func sawLast(_ floors: @escaping @MainActor () async -> ScanDraft.Seen) async {
+        await writing?.value
+        tried = nil
+        saw(floors)
+        await writing?.value
     }
 
     /// The finished scan is safe on the disk, or somebody has said that it is to be thrown away. Never before that.

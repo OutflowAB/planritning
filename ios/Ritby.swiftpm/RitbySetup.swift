@@ -91,7 +91,7 @@ extension View {
     }
 }
 
-/// Lets a scan reach the office although the phone has been put away. iOS gives about half a minute.
+/// Lets a scan reach the disk or the office although the phone has been put away. iOS gives about half a minute.
 final class TimeToFinish {
     private let name: String
     private var task = UIBackgroundTaskIdentifier.invalid

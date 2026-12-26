@@ -125,10 +125,18 @@ func check(_ condition: Bool, _ message: String, line: Int = #line) {
         one = walk()
         one.saw(kitchen)
         one.saw(home)
-        one.hold()
+        // iOS is asked for time, and gets it back when the draft is on the disk and not before.
+        var asked: [Bool] = [], drafted: [ScanDraft] = [], walls: [Int] = []
+        one.hold { isAsking in
+            asked.append(isAsking)
+            let files = (try? FileManager.default.contentsOfDirectory(at: drafts, includingPropertiesForKeys: nil)) ?? []
+            walls = files.compactMap { try? JSONDecoder().decode(ScanDraft.self, from: Data(contentsOf: $0)).floors[0].walls.count }
+        }
+        check(asked == [true], "time is asked for at once")
         one.saw(kitchen)
-        await wait()
-        var drafted = await left()
+        for _ in 0..<200 where asked.count < 2 { try? await Task.sleep(for: .milliseconds(5)) }
+        drafted = await left()
+        check(asked == [true, false] && walls == [8], "and is given back: \(asked), \(walls)")
         check(drafted.count == 1 && drafted[0].floors[0].walls.count == 8, "the newest is on the disk as soon as the app is left")
         check(drafted[0].surfaces?.map(\.count) == [2], "with the ground of both rooms")
         check(one.isCut, "and it is known that it was")

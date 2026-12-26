@@ -51,11 +51,16 @@ final class ScanWalk {
 
     /// The app has been left. ARKit goes on "from the last known state", and if the phone has moved in the meantime what it sees
     /// is put in the wrong place (sessionInterruptionEnded, ARSession.h). iOS may also close the app now, so what there is goes to
-    /// the disk at once.
-    func hold() {
+    /// the disk at once. `time` asks iOS to let the app finish that, and gives the time back.
+    func hold(_ time: @escaping (Bool) -> Void = { _ in }) {
         guard !isHeld else { return }
         isHeld = true
-        if let room { draft.sawLast { await Self.floors(of: room) } }
+        guard let room else { return }
+        time(true)
+        Task {
+            await draft.sawLast { await Self.floors(of: room) }
+            time(false)
+        }
     }
 
     /// Back again after that.
@@ -102,12 +107,14 @@ extension ScanEnd {
 struct EndsWhenLeft: ViewModifier {
     let walk: ScanWalk
     @Binding var stopRequested: Bool
+    /// Asks iOS for time while the draft is written.
+    let time: (Bool) -> Void
     @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
         content.onChange(of: scenePhase) {
             if scenePhase == .background {
-                walk.hold()
+                walk.hold(time)
             } else if scenePhase == .active, walk.isCut, !stopRequested {
                 walk.cut()
                 stopRequested = true
