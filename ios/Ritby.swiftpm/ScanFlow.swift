@@ -158,6 +158,12 @@ struct ScanFlow: View {
                 .opacity(stopRequested && !isSlow ? 0 : 1)
                 .padding(.leading, 16)
         }
+        .overlay(alignment: .topTrailing) {
+            HomeLampButton(isOver: stopRequested)
+                .buttonStyle(RoundOnCamera())
+                .padding(.trailing, 16)
+                .id(round)
+        }
         .overlay(alignment: .bottomLeading) {
             SaysInTime(area: { [walk] in walk.area }, isOver: stopRequested)
                 .padding(EdgeInsets(top: 0, leading: 16, bottom: 102, trailing: 150))
