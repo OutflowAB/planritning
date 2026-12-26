@@ -27,7 +27,7 @@ func check(_ condition: Bool, _ message: String, line: Int = #line) {
 
         // What is said under the plan, out of RoomPlan's own surfaces.
         let facts = HomeFacts(of: home, as: ScanPlan(capturedRoom: home))
-        check(facts.rooms == 2 && abs(facts.area! - 21) < 0.01 && abs(facts.height! - 2.4) < 0.001, "two rooms, 21 m², 2.4 m: \(facts)")
+        check(facts.rooms == 1 && facts.hasKitchen && abs(facts.area! - 21) < 0.01 && abs(facts.height! - 2.4) < 0.001, "one room and a kitchen, 21 m², 2.4 m: \(facts)")
         var stairs = RoomMaker()
         stairs.room("kitchen", 0, 0, 4, 3)
         stairs.room("bedroom", 0, 0, 4, 3, floor: 2.7)

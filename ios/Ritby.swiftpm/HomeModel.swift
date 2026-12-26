@@ -204,11 +204,10 @@ nonisolated struct HomeModel: Equatable {
 }
 
 extension HomeModel {
-    /// "6 rum, 5 dörrar, 6 fönster".
+    /// "5 dörrar, 6 fönster".
     nonisolated var contents: String {
         func many(_ count: Int, _ one: String, _ more: String) -> String { "\(count) \(count == 1 ? one : more)" }
         return [
-            many(rooms.count, "rum", "rum"),
             many(doors.count, "dörr", "dörrar"),
             many(blocks.count { $0.isWindow }, "fönster", "fönster"),
         ].joined(separator: ", ")

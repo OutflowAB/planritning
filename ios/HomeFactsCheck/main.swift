@@ -50,7 +50,11 @@ check(HomeFacts.height(of: [3.6, 3.6, 1, 2.4, 2].map { Height(length: 5, height:
 check(HomeFacts.height(of: [Height(length: 8, height: 1.2)]) == nil, "the ceiling was never in the picture")
 check(HomeFacts.height(of: [Height(length: 1, height: 2.4)]) == nil && HomeFacts.height(of: []) == nil, "too little to go by")
 
-check(plain(HomeFacts(rooms: 4, area: 62.3, height: 2.43).words) == "4 rum, ca 62 m², takhöjd 2,4 m", "the whole line")
-check(plain(HomeFacts(rooms: 1, area: nil, height: 2.96).words) == "1 rum, takhöjd 3,0 m", "without the area")
-check(HomeFacts(rooms: 0, area: nil, height: nil).words == nil, "nothing to say")
+// The rooms are counted as an agent counts them, or not at all.
+let home = ["Vardagsrum", "Sovrum", "Sovrum", "Kök", "Hall", "Badrum", "Klk"]
+check(plain(HomeFacts(rooms: home, area: 62.3, height: 2.43).words) == "3 rum och kök, ca 62 m², takhöjd 2,4 m", "the whole line")
+check(plain(HomeFacts(rooms: ["Sovrum", "Badrum"], area: nil, height: 2.96).words) == "1 rum, takhöjd 3,0 m", "an upper floor, without the area")
+check(plain(HomeFacts(rooms: home + ["Rum"], area: 62.3, height: nil).words) == "ca 62 m²", "nobody has said what the last room is")
+check(plain(HomeFacts(rooms: ["Kök", "Hall"], area: 20, height: nil).words) == "ca 20 m²", "a part of a home")
+check(HomeFacts(rooms: [], area: nil, height: nil).words == nil, "nothing to say")
 print("HomeFactsCheck: OK")

@@ -75,7 +75,7 @@ check(near(area(holes), area(home) - (0.9 + 1.5) * 0.2), "a door and a passage g
 check(holes.gaps.count == 2 && holes.blocks.filter(\.isWindow).count == 1, "and a window does not")
 let door = holes.doors[0]
 check(near(door.hinge.x, 1) && near(door.closed.x, 1.9) && near(door.open.y, -0.9), "the leaf opens to the left of the wall's direction, as on the web")
-check(holes.contents == "0 rum, 1 dörr, 1 fönster", "counted in words, got \(holes.contents)")
+check(holes.contents == "1 dörr, 1 fönster", "counted in words, got \(holes.contents)")
 
 // From wherever one looks, what is nearer is drawn after what is behind it.
 for degrees in stride(from: 0.0, to: 360, by: 15) {

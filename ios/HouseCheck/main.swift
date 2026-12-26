@@ -253,7 +253,7 @@ nonisolated final class Settings: UserDefaults, @unchecked Sendable {
         try await home.add(both, end: nil)
         check(home.floors.map(\.level) == [50, 51] && home.floors.map { $0.steps.now.asScanned.scan.walls.count } == [12, 8], "a sheet for each floor")
         check(home.inFront === home.floors[0] && names(sync) == ["Entréplan", "Övervåning"], "the one it began on lies in front")
-        check(home.floors.map(\.facts.rooms) == [3, 2] && home.floors.allSatisfy { ($0.facts.height ?? 0) > 2.3 }, "and says what is on it")
+        check(home.floors.map(\.facts.rooms) == [1, 2] && home.floors.map(\.facts.hasKitchen) == [true, false] && home.floors.allSatisfy { ($0.facts.height ?? 0) > 2.3 }, "and says what is on it")
         check(Set(sync.queue.map(\.file)).count == 2 && Set(sync.queue.map { $0.file.prefix { $0.isNumber } }).count == 2, "kept within the same moment, and in order")
         check(home.otherWay?.cut == .whole, "it can be laid together again")
         await home.divide(home.otherWay!.cut)

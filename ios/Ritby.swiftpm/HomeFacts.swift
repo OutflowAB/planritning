@@ -4,11 +4,20 @@ import Foundation
 /// ceiling is. A number is nil when the scan does not agree with itself, and is then not shown. The area is never called
 /// boarea, which is measured in another way and has a meaning in law.
 nonisolated struct HomeFacts: Equatable {
-    var rooms: Int
+    /// As in "3 rum och kök". Nil when nobody has said what one of the rooms is.
+    var rooms: Int?
+    var hasKitchen = false
     /// Square metres of floor.
     var area: Double?
     /// Metres.
     var height: Double?
+
+    /// What one lives and sleeps in is counted. The kitchen is said by itself, and a hall, a bathroom or a closet is no room in that sense.
+    /// These are the names that RoomPlan gives and that one can choose on the sheet (`SheetQuestions`).
+    static let counted: Set = ["Vardagsrum", "Sovrum", "Allrum", "Kontor"]
+    static let notCounted: Set = [
+        "Kök", "Hall", "Badrum", "WC", "Klk", "Matplats", "Tvätt", "Förråd", "Entré", "Balkong", "Inglasad balkong", "Altan", "Inglasad altan",
+    ]
 
     // The limits, and where they come from. "Apple's rooms" are the eleven scanned rooms in Apple's sample "Merging multiple
     // scans into a single structure".
@@ -37,16 +46,17 @@ nonisolated struct HomeFacts: Equatable {
     /// Square metres. Below it something else than a floor was found.
     static let leastArea = 1.0
 
-    init(rooms: Int, area: Double?, height: Double?) {
-        (self.rooms, self.area, self.height) = (rooms, area, height)
+    init(rooms names: [String], area: Double?, height: Double?) {
+        (self.area, self.height, hasKitchen) = (area, height, names.contains("Kök"))
+        rooms = Self.counted.union(Self.notCounted).isSuperset(of: names) ? names.count(where: Self.counted.contains) : nil
     }
 
     /// `floors` are RoomPlan's floor surfaces seen from above, in the same coordinates as the plan. Without them the plan's own
     /// floor is used, for a scan that was finished another day. `heights` go with the walls the scanner saw.
     init(of plan: ScanPlan, floors: [[PlanPoint]]? = nil, heights: [WallHeight] = []) {
-        rooms = plan.rooms.count
-        area = Self.area(of: floors ?? plan.floor.map { [$0] } ?? [], in: plan)
-        height = Self.height(of: heights)
+        self.init(
+            rooms: plan.rooms.map(\.name), area: Self.area(of: floors ?? plan.floor.map { [$0] } ?? [], in: plan), height: Self.height(of: heights)
+        )
     }
 
     nonisolated struct WallHeight: Equatable {
@@ -99,10 +109,10 @@ nonisolated struct HomeFacts: Equatable {
 // MARK: - In words
 
 extension HomeFacts {
-    /// "4 rum, ca 62 m², takhöjd 2,4 m". What is not known is left out. Nil when nothing is.
+    /// "3 rum och kök, ca 62 m², takhöjd 2,4 m". What is not known is left out. Nil when nothing is.
     nonisolated var words: String? {
         let parts = [
-            rooms > 0 ? "\(rooms)\u{a0}rum" : nil,
+            rooms.flatMap { $0 > 0 ? "\($0)\u{a0}rum\(hasKitchen ? " och\u{a0}kök" : "")" : nil },
             area.map(Self.words(forArea:)),
             height.map { "takhöjd \(Self.number($0, decimals: 1))\u{a0}m" },
         ].compactMap { $0 }

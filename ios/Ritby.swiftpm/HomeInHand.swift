@@ -50,7 +50,7 @@ final class HomeInHand: Identifiable {
     }
 
     private static func facts(of sheet: SheetPlan, height: Double?) -> HomeFacts {
-        HomeFacts(rooms: sheet.scan.rooms.count, area: HomeFacts.area(of: sheet.floors, in: sheet.scan), height: height)
+        HomeFacts(rooms: sheet.scan.rooms.map(\.name), area: HomeFacts.area(of: sheet.floors, in: sheet.scan), height: height)
     }
 
     private func write() {
