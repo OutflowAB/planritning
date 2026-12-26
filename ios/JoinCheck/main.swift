@@ -117,7 +117,7 @@ check(!asked.added.isEmpty && asked.added.allSatisfy { piece in
     return (asked.page.home.blocks.map(\.corners) + asked.page.home.gaps).contains { $0.surrounds(middle) }
 }, "and the new pieces lie on its walls")
 let file = try! JSONDecoder().decode(SheetPlan.self, from: kept.jsonData())
-check(file.scan.walls.count == kept.scan.walls.count && file.outdoors == kept.outdoors, "and goes in the file")
+check(file.scan.walls.count == kept.scan.walls.count && file.outdoors == (ScanParts.glass ? kept.outdoors : []), "and goes in the file")
 
 print(failures == 0 ? "JoinCheck: OK" : "JoinCheck: \(failures) FAILED")
 exit(failures == 0 ? 0 : 1)

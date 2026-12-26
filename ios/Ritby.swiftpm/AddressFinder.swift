@@ -32,7 +32,8 @@ final class AddressFinder: NSObject {
     /// come on top of it. Whoever says no writes the address by hand and is not asked again. The scan never depends on
     /// this: a phone that puts no question, as when it may not know any place at all, is not waited for.
     func begin() async {
-        (suggestion, place, isWanted) = (nil, nil, true)
+        (suggestion, place, isWanted) = (nil, nil, ScanParts.address)
+        guard isWanted else { return }
         if locations.authorizationStatus == .notDetermined {
             await withCheckedContinuation { answer in
                 answered.append(answer)

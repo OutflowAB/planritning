@@ -35,20 +35,23 @@ func check(_ condition: Bool, _ message: String, line: Int = #line) {
         check(HomeFacts(of: both, as: ScanPlan(capturedRoom: both)).area == nil, "two storeys on each other have no area")
 
         // What the scanning view does with RoomPlan's answers.
+        typealias Failed = RoomCaptureSession.CaptureError
         func answer(_ room: CapturedRoom, _ error: (any Error)?) -> (room: CapturedRoom?, isFailure: Bool, end: ScanEnd?) {
             let walk = walk()
             var got: (CapturedRoom?, Bool) = (nil, false)
             let screen = RoomCaptureScreen(stopRequested: false, onFinish: { _ in })
             let coordinator = screen.makeCoordinator()
-            coordinator.onEndedEarly = walk.ended
+            (coordinator.onEndedEarly, coordinator.onLimitReached) = (walk.whenEnded, { walk.ended(Failed.exceedSceneSizeLimit) })
             coordinator.onFinish = { if case .success(let room) = $0 { got = (room, false) } else { got = (nil, true) } }
             coordinator.captureView(didPresent: room, error: error)
             return (got.0, got.1, walk.end)
         }
-        typealias Failed = RoomCaptureSession.CaptureError
         check(answer(home, nil).room != nil && answer(home, nil).end == nil, "an ordinary scan has no reason")
-        for (error, end) in [(Failed.deviceTooHot, ScanEnd.tooHot), (.worldTrackingFailure, .lostItsPlace), (.exceedSceneSizeLimit, .tooLarge), (.internalError, .somethingElse)] {
-            check(answer(home, error).room?.walls.count == 8 && answer(home, error).end == end, "\(error) keeps the room and says why")
+        check(answer(home, Failed.exceedSceneSizeLimit).room?.walls.count == 8 && answer(home, Failed.exceedSceneSizeLimit).end == .tooLarge, "too large, and said so")
+        for (error, end) in [(Failed.deviceTooHot, ScanEnd.tooHot), (.worldTrackingFailure, .lostItsPlace), (.internalError, .somethingElse)] {
+            let got = answer(home, error)
+            if ScanParts.keepsWhatWasSeen { check(got.room?.walls.count == 8 && got.end == end, "\(error) keeps the room and says why") }
+            else { check(got.isFailure, "\(error) is a failure, as before") }
         }
         check(answer(nothing, Failed.deviceTooHot).isFailure, "without a wall there is nothing to keep")
 
@@ -62,6 +65,17 @@ func check(_ condition: Bool, _ message: String, line: Int = #line) {
         }
         check(before(nil) == (true, false) && before(Failed.exceedSceneSizeLimit) == (true, true), "a finished scan, and one that grew too large")
         for error in [Failed.deviceTooHot, .worldTrackingFailure, .internalError] { check(before(error) == (false, false), "\(error) is a failure, and not a matter of size") }
+
+        // Switched off, there is RoomPlan's own answer and nothing else, as before.
+        guard ScanParts.keepsWhatWasSeen else {
+            for (answer, walls, end) in [(Result<CapturedRoom, any Error>.success(kitchen), 4 as Int?, nil as ScanEnd?), (.success(nothing), nil, .noWalls), (.failure(Failed.deviceTooHot), nil, .tooHot)] {
+                let one = walk()
+                one.saw(home)
+                check(one.best(of: answer)?.walls.count == walls && one.end == end && !one.hasPlan, "what RoomPlan gave, and nothing instead of it")
+            }
+            print("ScanWalkCheck: OK, and what had been seen is not kept")
+            exit(0)
+        }
 
         // What comes of it: RoomPlan's room, or else what it had found until then.
         var one = walk()
@@ -109,7 +123,7 @@ func check(_ condition: Bool, _ message: String, line: Int = #line) {
 
         // A later look that has lost most of it takes nothing away, neither here nor on the disk.
         await wait()
-        try FileManager.default.removeItem(at: drafts)
+        try? FileManager.default.removeItem(at: drafts)
         one = walk()
         one.saw(home)
         await wait()
@@ -117,7 +131,22 @@ func check(_ condition: Bool, _ message: String, line: Int = #line) {
         await wait()
         check(one.room?.walls.count == 8 && one.best(of: .failure(Failed.worldTrackingFailure))?.walls.count == 8, "the home is still there")
         let after = await left()
-        check(after.count == 1 && after[0].floors[0].walls.count == 8, "and so it is in the draft: \(after.map { $0.floors.map(\.walls.count) })")
+        check(after.map { $0.floors[0].walls.count } == (ScanParts.drafts ? [8] : []), "and so it is in the draft: \(after.map { $0.floors.map(\.walls.count) })")
+
+        // Switched off, the scan goes on when one comes back, as before.
+        guard ScanParts.endsWhenLeft, ScanParts.drafts else {
+            one = walk()
+            one.saw(kitchen)
+            one.hold { _ in check(ScanParts.drafts, "no time is asked for when nothing is written") }
+            one.saw(home)
+            check((ScanWalk().whenSeen == nil) == !ScanParts.watches && one.isCut == ScanParts.endsWhenLeft && one.room?.walls.count == (ScanParts.endsWhenLeft ? 4 : 8), "what is seen after a visit to another app")
+            await wait()
+            let after = await left()
+            check(after.isEmpty != ScanParts.drafts, "the draft: \(after.count)")
+            await one.finish()
+            print("ScanWalkCheck: OK, and the app was left with something switched off")
+            exit(0)
+        }
 
         // The app is left in the middle. What is seen after that is not trusted, and the first reason stays.
         await wait()

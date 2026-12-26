@@ -1,7 +1,16 @@
 #!/bin/zsh
 # Every check that needs neither a phone nor a server nor Xcode, one at a time: ios/checks.sh [name …]
 # The ones with `room` read RoomPlan's own types, so they are built for the Mac Catalyst that comes with the Mac's tools.
+# OFF="glass floors" ios/checks.sh tries a copy of the app where those rows of ScanParts.swift are false, and OFF=all one where all are.
 cd ${0:a:h}; A=Ritby.swiftpm; T=$(mktemp -d); trap "rm -rf $T" EXIT; only=("$@"); failed=0
+if [[ -n $OFF ]]; then
+  cp -R $A $T/app; A=$T/app
+  [[ $OFF = all ]] && OFF='[a-zA-Z]+'
+  for part in ${=OFF}; do
+    grep -qE "static let $part = (true|false)" $A/ScanParts.swift || { echo "ScanParts.swift has no $part"; exit 1 }
+    sed -i '' -E "s/static let ($part) = true/static let \\1 = false/" $A/ScanParts.swift
+  done
+fi
 check() {
   local name=$1; shift
   (( $#only )) && [[ ${only[(ie)$name]} -gt $#only ]] && return
@@ -24,8 +33,8 @@ check SyncCheck $app $queue $A/Plan.swift
 check LogoCheck $room $queue $A/OfficeLogo.swift
 check ScanDraftCheck $app $queue $A/ScanDraft.swift
 check ScanWalkCheck $room $queue $join $A/{ScanDraft,ScanEnd,ScanWalk,RoomCaptureScreen,RoomPlanExport,RoomPlanFacts,ScannedStoreys,ScanFiles,HomeInHand,HouseInHand,LivePlan,LivePlanFeed,LivePlanPaper,RitbyStyle,OfficeLogo}.swift
-check LivePlanCheck -O -wmo $app $A/{ScanPlan,HomeModel,LivePlan,FloorEdges}.swift
-check ScanLimitsCheck $A/ScanLimits.swift
+check LivePlanCheck -O -wmo $app $A/{ScanParts,ScanPlan,HomeModel,LivePlan,FloorEdges}.swift
+check ScanLimitsCheck $A/{ScanParts,ScanLimits}.swift
 check HomeFactsCheck $app $A/{ScanPlan,HomeFacts}.swift
 check SheetCheck $app $queue $A/{HomeInHand,ScanEnd}.swift
 check FloorsCheck $A/{ScanPlan,HomeModel}.swift $floors

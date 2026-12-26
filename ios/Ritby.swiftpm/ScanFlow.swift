@@ -168,7 +168,9 @@ struct ScanFlow: View {
     private var camera: some View {
         ZStack(alignment: .bottom) {
             RoomCaptureScreen(
-                stopRequested: stopRequested, showsModel: !ScanParts.growingPlan, onProgress: walk.saw, onSession: walk.feed.begin, onFinish: finish, onEndedEarly: walk.ended
+                stopRequested: stopRequested, showsModel: !ScanParts.growingPlan, onProgress: walk.whenSeen,
+                onSession: walk.feed.begin, onFinish: finish, onLimitReached: { walk.ended(RoomCaptureSession.CaptureError.exceedSceneSizeLimit) },
+                onEndedEarly: walk.whenEnded
             )
                 .ignoresSafeArea()
                 .id(round)
@@ -203,7 +205,7 @@ struct ScanFlow: View {
         }
         .modifier(EndsWhenLeft(walk: walk, stopRequested: $stopRequested, time: writing.hold))
         // A home takes longer to walk through than the phone waits before it goes dark.
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onAppear { if ScanParts.staysAwake { UIApplication.shared.isIdleTimerDisabled = true } }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .task(id: stopRequested) {
             guard stopRequested, (try? await Task.sleep(for: .seconds(20))) != nil else { return }

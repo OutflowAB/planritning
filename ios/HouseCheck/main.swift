@@ -125,70 +125,36 @@ nonisolated final class Settings: UserDefaults, @unchecked Sendable {
         check(sync.queue.isEmpty, "all of them are thrown away")
 
         // It is closed in the middle of the second floor.
-        home = HouseInHand(sync: sync)
-        home.address = "Ekvägen 4"
-        try await home.add(entrance, end: nil)
-        next = home.next(.up)!
-        await wait()
-        let walk = ScanWalk(draft: DraftKeeper(in: DraftFolder(folder: drafts), pause: 0))
-        (walk.draft.name, walk.draft.beside) = ("Ekvägen 4", next.beside)
-        walk.saw(upper)
-        await wait()
-        sync = await open()
-        await sync.keepLeftOvers(from: DraftFolder(folder: drafts))
-        check(names(sync) == ["Entréplan", "Övervåning"] && Set(sync.queue.map(\.label?.house.run)).count == 1, "what was scanned until then is in the same house: \(names(sync))")
-        check(HouseInHand(sync.queue[0], sync: sync).floors.count == 2, "and both are opened")
-        await sync.keepLeftOvers(from: DraftFolder(folder: drafts))
-        check(sync.queue.count == 2, "once")
-        for scan in sync.queue { await sync.discard(scan.file) }
+        if ScanParts.drafts {
+            home = HouseInHand(sync: sync)
+            home.address = "Ekvägen 4"
+            try await home.add(entrance, end: nil)
+            next = home.next(.up)!
+            await wait()
+            let walk = ScanWalk(draft: DraftKeeper(in: DraftFolder(folder: drafts), pause: 0))
+            (walk.draft.name, walk.draft.beside) = ("Ekvägen 4", next.beside)
+            walk.saw(upper)
+            await wait()
+            sync = await open()
+            await sync.keepLeftOvers(from: DraftFolder(folder: drafts))
+            check(names(sync) == ["Entréplan", "Övervåning"] && Set(sync.queue.map(\.label?.house.run)).count == 1, "what was scanned until then is in the same house: \(names(sync))")
+            check(HouseInHand(sync.queue[0], sync: sync).floors.count == 2, "and both are opened")
+            await sync.keepLeftOvers(from: DraftFolder(folder: drafts))
+            check(sync.queue.count == 2, "once")
+            for scan in sync.queue { await sync.discard(scan.file) }
+        }
 
-        // MARK: Up the stairs in one scan
-        home = HouseInHand(sync: sync)
-        try await home.add(both, end: nil)
-        check(home.floors.map(\.level) == [50, 51] && home.floors.map { $0.steps.now.asScanned.scan.walls.count } == [12, 8], "a sheet for each floor")
-        check(home.inFront === home.floors[0] && names(sync) == ["Entréplan", "Övervåning"], "the one it began on lies in front")
-        check(home.floors.map(\.facts.rooms) == [3, 2] && home.floors.allSatisfy { ($0.facts.height ?? 0) > 2.3 }, "and says what is on it")
-        check(Set(sync.queue.map(\.file)).count == 2 && Set(sync.queue.map { $0.file.prefix { $0.isNumber } }).count == 2, "kept within the same moment, and in order")
-        check(home.otherWay?.cut == .whole, "it can be laid together again")
-        await home.divide(home.otherWay!.cut)
-        check(home.floors.count == 1 && sync.queue.count == 1 && home.floors[0].steps.now.asScanned.scan.walls.count == 20, "one sheet with everything")
-        check(sync.queue[0].label == nil && home.name(of: home.floors[0]) == nil, "and it is a home with one floor")
-        await home.divide(home.otherWay!.cut)
-        check(home.floors.count == 2 && names(sync) == ["Entréplan", "Övervåning"], "and divided again")
-        // Pressed at the same time: nothing is sent halfway, and what is thrown away does not come back.
-        let (quick, cut) = (home, home.otherWay!.cut)
-        async let laid: Void = quick.divide(cut)
-        async let sent: Void = quick.save()
-        _ = try await (laid, sent)
-        check(sync.queue.map(\.file).sorted() == home.floors.map(\.file).sorted() && sync.queue.allSatisfy(\.isSaved), "all that is on the page is sent, and nothing else")
-        for scan in sync.queue { await sync.discard(scan.file) }
-        home = HouseInHand(sync: sync)
-        try await home.add(both, end: nil)
-        let thrown = home
-        async let again: Void = thrown.divide(cut)
-        async let gone: Void = thrown.throwAway()
-        _ = await (again, gone)
-        check(sync.queue.isEmpty, "\(sync.queue.count) came back")
-        home = HouseInHand(sync: sync)
-        try await home.add(both, end: nil)
-        // The draft of such a scan has both floors, too.
-        let climbed = ScanWalk(draft: DraftKeeper(in: DraftFolder(folder: drafts), pause: 0))
-        climbed.saw(both)
-        await wait()
-        let left = await DraftFolder(folder: drafts).leftOvers()
-        check(left.count == 1 && left[0].draft.floors.map(\.walls.count) == [12, 8] && left[0].draft.began == 0, "a draft of two floors")
-        await climbed.finish()
-
-        // MARK: Started at the foot of the stairs
-        await home.throwAway()
-        home = HouseInHand(sync: sync)
-        try await home.add(entrance, end: nil)
-        next = home.next(.up)!
-        try await home.add(try made(turned: 45, { $0.room("bathroom", 0, 3.4, 2, 2.6, floor: -1.4) }, { above(&$0, 1.3) }), next.goal, end: nil)
-        check(home.floors.map(\.level) == [50, 51] && home.floors.allSatisfy { $0.part == nil }, "the piece of the entrance floor does not become a sheet: \(home.floors.map(\.level))")
+        if ScanParts.floors {
+            try await climb(sync, entrance, both)
+        } else {
+            // Switched off: one sheet with everything, and nobody is told of floors.
+            home = HouseInHand(sync: sync)
+            try await home.add(both, end: nil)
+            check(home.floors.count == 1 && home.otherWay == nil && home.floors[0].note == nil, "one sheet, and no way to divide it")
+            await home.throwAway()
+        }
 
         // MARK: Another room on the same floor
-        await home.throwAway()
         home = HouseInHand(sync: sync)
         home.address = "Ekvägen 4"
         // The kitchen and the bathroom, and then the living room from the kitchen.
@@ -221,7 +187,7 @@ nonisolated final class Settings: UserDefaults, @unchecked Sendable {
         check(home.joining == nil && home.floors.count == 1 && sync.queue.count == 1, "one sheet, and one scan that waits")
         check(home.floors[0].steps.now.scan.rooms.count == 3 && sync.queue[0].scan == written(home.floors[0]), "with three rooms: \(home.floors[0].steps.now.scan.rooms.map(\.name))")
         check(home.floors[0].end == nil && !sync.queue[0].isPartial && sync.queue[0].name == "Ekvägen 4", "nothing is missing any more, and the address is there")
-        check(abs((home.floors[0].facts.area ?? 0) - 48.8) < 2, "about 49 m²: \(home.floors[0].facts.area ?? 0)")
+        check(abs((home.floors[0].facts.area ?? 0) - 48.8) < 2 || !ScanParts.glass, "about 49 m²: \(home.floors[0].facts.area ?? 0)")
 
         // A room of another home: beside the other, and that is said.
         var other = RoomMaker()
@@ -277,5 +243,53 @@ nonisolated final class Settings: UserDefaults, @unchecked Sendable {
         clear()
         print("HouseCheck: OK")
         exit(0)
+    }
+
+    // MARK: Up the stairs in one scan
+    static func climb(_ sync: Sync, _ entrance: CapturedRoom, _ both: CapturedRoom) async throws {
+        var home = HouseInHand(sync: sync)
+        try await home.add(both, end: nil)
+        check(home.floors.map(\.level) == [50, 51] && home.floors.map { $0.steps.now.asScanned.scan.walls.count } == [12, 8], "a sheet for each floor")
+        check(home.inFront === home.floors[0] && names(sync) == ["Entréplan", "Övervåning"], "the one it began on lies in front")
+        check(home.floors.map(\.facts.rooms) == [3, 2] && home.floors.allSatisfy { ($0.facts.height ?? 0) > 2.3 }, "and says what is on it")
+        check(Set(sync.queue.map(\.file)).count == 2 && Set(sync.queue.map { $0.file.prefix { $0.isNumber } }).count == 2, "kept within the same moment, and in order")
+        check(home.otherWay?.cut == .whole, "it can be laid together again")
+        await home.divide(home.otherWay!.cut)
+        check(home.floors.count == 1 && sync.queue.count == 1 && home.floors[0].steps.now.asScanned.scan.walls.count == 20, "one sheet with everything")
+        check(sync.queue[0].label == nil && home.name(of: home.floors[0]) == nil, "and it is a home with one floor")
+        await home.divide(home.otherWay!.cut)
+        check(home.floors.count == 2 && names(sync) == ["Entréplan", "Övervåning"], "and divided again")
+        // Pressed at the same time: nothing is sent halfway, and what is thrown away does not come back.
+        let (quick, cut) = (home, home.otherWay!.cut)
+        async let laid: Void = quick.divide(cut)
+        async let sent: Void = quick.save()
+        _ = try await (laid, sent)
+        check(sync.queue.map(\.file).sorted() == home.floors.map(\.file).sorted() && sync.queue.allSatisfy(\.isSaved), "all that is on the page is sent, and nothing else")
+        for scan in sync.queue { await sync.discard(scan.file) }
+        home = HouseInHand(sync: sync)
+        try await home.add(both, end: nil)
+        let thrown = home
+        async let again: Void = thrown.divide(cut)
+        async let gone: Void = thrown.throwAway()
+        _ = await (again, gone)
+        check(sync.queue.isEmpty, "\(sync.queue.count) came back")
+        home = HouseInHand(sync: sync)
+        try await home.add(both, end: nil)
+        // The draft of such a scan has both floors, too.
+        let climbed = ScanWalk(draft: DraftKeeper(in: DraftFolder(folder: drafts), pause: 0))
+        climbed.saw(both)
+        await wait()
+        let left = await DraftFolder(folder: drafts).leftOvers()
+        check(!ScanParts.drafts || left.count == 1 && left[0].draft.floors.map(\.walls.count) == [12, 8] && left[0].draft.began == 0, "a draft of two floors")
+        await climbed.finish()
+
+        // MARK: Started at the foot of the stairs
+        await home.throwAway()
+        home = HouseInHand(sync: sync)
+        try await home.add(entrance, end: nil)
+        let next = home.next(.up)!
+        try await home.add(try made(turned: 45, { $0.room("bathroom", 0, 3.4, 2, 2.6, floor: -1.4) }, { above(&$0, 1.3) }), next.goal, end: nil)
+        check(home.floors.map(\.level) == [50, 51] && home.floors.allSatisfy { $0.part == nil }, "the piece of the entrance floor does not become a sheet: \(home.floors.map(\.level))")
+        await home.throwAway()
     }
 }

@@ -78,6 +78,6 @@ struct ResultView: View {
         guard let floor = house.inFront else { return ("", false) }
         if let words = floor.end?.words ?? floor.note ?? floor.steps.now.question { return (words, true) }
         if isGuess { return (address.contains(where: \.isNumber) ? "Stämmer adressen? Tryck för att ändra." : "Vilket nummer? Tryck på adressen.", true) }
-        return (floor.facts.words ?? HomeModel(floor.steps.now.scan).contents, false)
+        return ((ScanParts.facts ? floor.facts.words : nil) ?? HomeModel(floor.steps.now.scan).contents, false)
     }
 }

@@ -107,15 +107,18 @@ for _ in 0..<2 {
     await DraftFolder(folder: drafts).write(ScanDraft(floors: [glass], name: "Glasgatan 1"), of: UUID())
     sync = open()
     await sync.keepLeftOvers(from: DraftFolder(folder: drafts))
-    check(sync.queue.filter { $0.name == "Glasgatan 1" }.map(\.sheet.unseen) == [[3]], "the fourth side is asked about, on one sheet")
+    check(sync.queue.filter { $0.name == "Glasgatan 1" }.map(\.sheet.unseen) == [ScanParts.glass ? [3] : []], "the fourth side is asked about, on one sheet")
 }
 
 // RoomPlan gives the ground of each room by itself. All of it comes along, or a home of two rooms has the area of one.
 let pieces = [corners, corners.map { PlanPoint(x: $0.x + 5, y: $0.y) }]
+// Another scan than the one above, or it is taken for the same one.
+glass.walls[0].thickness = 0.2
 await DraftFolder(folder: drafts).write(ScanDraft(floors: [glass], surfaces: [pieces], name: "Golvgatan 2"), of: UUID())
 sync = open()
 await sync.keepLeftOvers(from: DraftFolder(folder: drafts))
-check(sync.queue.first { $0.name == "Golvgatan 2" }?.sheet.floors.count == 2, "both pieces of the ground")
+let count = sync.queue.first { $0.name == "Golvgatan 2" }?.sheet.floors.count
+check(count == (ScanParts.glass ? 2 : 1), "both pieces of the ground, or the first when only that goes in the file: \(count ?? 0)")
 
 // Finished: it is gone, also when it was being written, and does not come back.
 for n in 0..<200 {

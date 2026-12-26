@@ -22,12 +22,16 @@ final class ScanWalk {
 
     init(end: ScanEnd? = nil, draft: DraftKeeper = DraftKeeper()) { (self.end, self.draft) = (end, draft) }
 
+    /// For the camera's view, and nil for what is switched off: then it asks RoomPlan for nothing it did not ask for before.
+    var whenSeen: ((CapturedRoom) -> Void)? { if ScanParts.watches { saw } else { nil } }
+    var whenEnded: ((any Error) -> Void)? { if ScanParts.keepsWhatWasSeen { ended } else { nil } }
+
     func saw(_ room: CapturedRoom) {
         guard !isHeld else { return }
         feed.saw(room)
         guard !lacksMost(room) else { return }
         (self.room, most) = (room, max(most, Self.length(of: room)))
-        draft.saw { await Self.floors(of: room) }
+        if ScanParts.drafts { draft.saw { await Self.floors(of: room) } }
     }
 
     private static func length(of room: CapturedRoom) -> Double { room.walls.reduce(0) { $0 + Double($1.dimensions.x) } }
@@ -54,8 +58,8 @@ final class ScanWalk {
     /// the disk at once. `time` asks iOS to let the app finish that, and gives the time back.
     func hold(_ time: @escaping (Bool) -> Void = { _ in }) {
         guard !isHeld else { return }
-        isHeld = true
-        guard let room else { return }
+        isHeld = ScanParts.endsWhenLeft
+        guard ScanParts.drafts, let room else { return }
         time(true)
         Task {
             await draft.sawLast { await Self.floors(of: room) }
@@ -68,7 +72,7 @@ final class ScanWalk {
     func cut() { end = end ?? .leftTheApp }
 
     /// Something to show, should RoomPlan not give anything itself.
-    var hasPlan: Bool { (room?.walls.count ?? 0) >= ScanDraft.leastWalls }
+    var hasPlan: Bool { ScanParts.keepsWhatWasSeen && (room?.walls.count ?? 0) >= ScanDraft.leastWalls }
 
     /// What RoomPlan gave, or what it had found until then if that is all there is, or if most of it is gone from the answer: after a
     /// lost place or a visit to another app it may be a single wall. Nil if there is nothing to show, and then `end` says why.
