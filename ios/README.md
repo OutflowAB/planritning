@@ -111,6 +111,17 @@ swiftc -swift-version 6 -default-isolation MainActor \
   ios/SyncCheck/main.swift -o /tmp/sync-check && /tmp/sync-check
 ```
 
+- `OfficeLogo.swift` hämtar kontorets logga och har den kvar i telefonen. Den läser bilder som telefonen gör, så dess
+  prov byggs för Mac Catalyst, som följer med Xcodes kommandoradsverktyg:
+
+```bash
+sdk=$(xcrun --show-sdk-path); swiftc -swift-version 6 -default-isolation MainActor -parse-as-library \
+  -target arm64-apple-ios17.0-macabi -sdk $sdk -Fsystem $sdk/System/iOSSupport/System/Library/Frameworks \
+  -I $sdk/System/iOSSupport/usr/lib/swift -L $sdk/System/iOSSupport/usr/lib/swift \
+  ios/Ritby.swiftpm/{ScanPlan,WebAppClient,RitbyAPI,OfficeAPI,Outbox,Sync,Keychain,PairingLink,HomeModel,OfficeLogo}.swift \
+  ios/LogoCheck/LogoCheck.swift -o /tmp/logo-check && /tmp/logo-check
+```
+
 - `Workspace.swift` håller det som sidorna delar: inloggningen, planerna, ritningarna som ritas om och
   kontorets logga. Där står också om telefonen kan skanna.
 - `Redraws.swift` sparar en fotad ritning på disken och skickar den, en våning i taget, tills webben har
