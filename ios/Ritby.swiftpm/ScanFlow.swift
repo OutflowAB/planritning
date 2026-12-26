@@ -166,7 +166,7 @@ struct ScanFlow: View {
     private var camera: some View {
         ZStack(alignment: .bottom) {
             RoomCaptureScreen(
-                stopRequested: stopRequested, showsModel: !LivePlan.isOn, onProgress: walk.saw, onSession: walk.feed.begin, onFinish: finish, onEndedEarly: walk.ended
+                stopRequested: stopRequested, showsModel: !ScanParts.growingPlan, onProgress: walk.saw, onSession: walk.feed.begin, onFinish: finish, onEndedEarly: walk.ended
             )
                 .ignoresSafeArea()
                 .id(round)
@@ -184,16 +184,20 @@ struct ScanFlow: View {
                 .padding(.leading, 16)
         }
         .overlay(alignment: .topTrailing) {
-            HomeLampButton(isOver: stopRequested)
-                .buttonStyle(RoundOnCamera())
-                .padding(.trailing, 16)
-                .id(round)
+            if ScanParts.lamp {
+                HomeLampButton(isOver: stopRequested)
+                    .buttonStyle(RoundOnCamera())
+                    .padding(.trailing, 16)
+                    .id(round)
+            }
         }
-        .overlay { if LivePlan.isOn { LivePlanPaper(feed: walk.feed, isOver: stopRequested).id(round) } }
+        .overlay { if ScanParts.growingPlan { LivePlanPaper(feed: walk.feed, isOver: stopRequested).id(round) } }
         .overlay(alignment: .bottomLeading) {
-            SaysInTime(area: { [walk] in walk.area }, isOver: stopRequested)
-                .padding(EdgeInsets(top: 0, leading: 16, bottom: 102, trailing: 150))
-                .id(round)
+            if ScanParts.warnings {
+                SaysInTime(area: { [walk] in walk.area }, isOver: stopRequested)
+                    .padding(EdgeInsets(top: 0, leading: 16, bottom: 102, trailing: 150))
+                    .id(round)
+            }
         }
         .modifier(EndsWhenLeft(walk: walk, stopRequested: $stopRequested))
         // A home takes longer to walk through than the phone waits before it goes dark.

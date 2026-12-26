@@ -13,7 +13,7 @@ app=(-default-isolation MainActor)
 sdk=$(xcrun --show-sdk-path)
 room=($app -parse-as-library -target arm64-apple-ios17.0-macabi -sdk $sdk -Fsystem $sdk/System/iOSSupport/System/Library/Frameworks
   -I $sdk/System/iOSSupport/usr/lib/swift -L $sdk/System/iOSSupport/usr/lib/swift)
-sheet=($A/{ScanPlan,HomeModel,HomeFacts,FloorEdges,HalfFloor,WalledRooms,SheetPlan,UnseenWalls,Balconies,WalkedOut,SheetOnPage}.swift)
+sheet=($A/{ScanParts,ScanPlan,HomeModel,HomeFacts,FloorEdges,HalfFloor,WalledRooms,SheetPlan,UnseenWalls,Balconies,WalkedOut,SheetOnPage}.swift)
 floors=($A/{House,Storeys,FloorTurn}.swift)
 join=($A/{ScanJoin,ScanJoinMerge,SheetJoin}.swift)
 queue=($sheet $floors $A/{WebAppClient,RitbyAPI,OfficeAPI,Outbox,Sync,Keychain,PairingLink}.swift)

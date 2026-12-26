@@ -48,9 +48,6 @@ nonisolated struct LiveScan: Equatable, Sendable {
 /// The home from above while somebody walks through it: what is seen, and what is missing. Made anew a few times a second from the
 /// one before, so that the paper lies still.
 nonisolated struct LivePlan: Equatable, Sendable {
-    /// Turns the small paper off, and gives back RoomPlan's own model in its place.
-    static let isOn = true
-
     nonisolated struct Line: Equatable, Sendable {
         var from: PlanPoint
         var to: PlanPoint

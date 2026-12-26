@@ -32,6 +32,7 @@ nonisolated struct SheetPlan: Equatable {
         // The same as the web takes: the floor, or the outline of the only room.
         self.floors = floors ?? (scan.floor ?? (scan.rooms.count == 1 ? scan.rooms[0].outline : nil)).map { [$0] } ?? []
         (self.scan, unseen, outdoors) = (scan, [], [])
+        guard ScanParts.glass else { return }
         var gaps = FloorEdges.gaps(in: self.floors, walls: scan.walls)
         let rest = FloorEdges.unseenFloor(beyond: gaps, of: self.floors, in: scan)
         if !rest.isEmpty {
@@ -102,10 +103,10 @@ extension SheetPlan: nonisolated Codable {
             },
             doors: scan.doors, windows: scan.windows, openings: scan.openings, rooms: rooms, objects: scan.objects,
             floor: isInParts ? nil : scan.floor, floors: isInParts ? floors : nil,
-            outdoors: outdoors.map {
+            outdoors: ScanParts.glass ? outdoors.map {
                 let doors = doors(outTo: $0)
                 return .init(name: $0.name, outline: $0.outline, isGlazed: $0.isGlazed, doors: doors.isEmpty ? nil : doors)
-            }
+            } : nil
         ).encode(to: encoder)
     }
 

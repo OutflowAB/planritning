@@ -45,7 +45,7 @@ struct ResultView: View {
                 .contentTransition(.opacity)
                 .animation(Motion.says, value: under.words)
                 .padding(.bottom, 18)
-            if let onMore {
+            if let onMore, ScanParts.floors || ScanParts.anotherRoom {
                 // On top of each other when the text is large.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) { more(onMore) }
@@ -67,8 +67,8 @@ struct ResultView: View {
     }
 
     @ViewBuilder private func more(_ more: More) -> some View {
-        Button("En våning till", action: more.floor).lineLimit(1)
-        Button("Ett rum till", action: more.room).lineLimit(1)
+        if ScanParts.floors { Button("En våning till", action: more.floor).lineLimit(1) }
+        if ScanParts.anotherRoom { Button("Ett rum till", action: more.room).lineLimit(1) }
     }
 
     /// One thing at a time, so that the paper lies still whatever is said under it.

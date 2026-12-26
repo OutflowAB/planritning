@@ -30,7 +30,7 @@ struct SheetDrawing: View {
 
     init(steps: Binding<SheetSteps>, turn: Angle = .degrees(45), lying: Double = 1, isOpen: Bool = true, isOnTheGround: Bool = true, asked: SheetTarget? = nil) {
         (_steps, self.turn) = (steps, turn)
-        (self.lying, self.isOpen, self.isOnTheGround) = (lying, isOpen, isOnTheGround)
+        (self.lying, self.isOpen, self.isOnTheGround) = (lying, isOpen && ScanParts.glass, isOnTheGround)
         _page = State(initialValue: SheetOnPage(steps.wrappedValue.now))
         _asked = State(initialValue: asked)
     }

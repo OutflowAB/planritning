@@ -37,7 +37,7 @@ nonisolated struct ScannedStoreys: Sendable {
 
     init(_ room: CapturedRoom, _ cut: StoreySplit.Cut = .best) {
         let home = ScannedHome(room)
-        let split = Storeys.split(home, cut)
+        let split = Storeys.split(home, ScanParts.floors ? cut : .whole)
         turn = FloorTurn.toThePage(home.walls.map { ($0.from, $0.to) })
         // Nothing is taken apart that does not have to be.
         let rooms = split.isSplit || split.storeys[0].walls.count < home.walls.count ? room.parts(split.storeys) : nil

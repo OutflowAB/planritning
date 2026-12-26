@@ -26,7 +26,7 @@ final class LivePlanFeed {
     func saw(_ room: CapturedRoom) { newest = room }
 
     func begin(_ session: ARSession) {
-        guard LivePlan.isOn, work == nil else { return }
+        guard ScanParts.growingPlan, work == nil else { return }
         work = Task { [weak self, weak session] in
             while !Task.isCancelled, let session, let self {
                 let eye = look(from: session)
