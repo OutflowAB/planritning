@@ -18,6 +18,8 @@ final class Sync {
     private(set) var login: Login?
     /// Shown at the top of the pages. Nil on a web that cannot tell.
     private(set) var office: String?
+    /// The office's own id, for what waits here to go to that office and to no other. Nil on a web that has only one.
+    private(set) var officeId: String?
     private(set) var email: String
     /// Somebody has scanned with this phone, and knows how it is done.
     private(set) var hasScanned: Bool
@@ -29,7 +31,9 @@ final class Sync {
     /// Finished, but nobody has pressed "Spara": the app was closed, or the phone rang.
     var unsaved: [Outbox.Waiting] { queue.filter { !$0.isSaved } }
     /// How many that go by themselves when they can.
-    var waiting: Int { queue.count { $0.isSaved && $0.refusal == nil && !$0.asks } }
+    var waiting: Int { queue.count { $0.isSaved && $0.refusal == nil && !$0.asks && !isOthers($0) } }
+    /// Made for another office than the one that is signed in now. It waits until that one signs in again.
+    private func isOthers(_ scan: Outbox.Waiting) -> Bool { login != nil && !hasNoList && scan.office != nil && scan.office != officeId }
     /// Those that have reached the office since the app was opened, by their numbers there. The phone still has their drawings,
     /// and shows them until the web's own have been fetched.
     private(set) var arrived: [Int: Outbox.Waiting] = [:]
@@ -62,6 +66,7 @@ final class Sync {
         static let email = "webAppEmail"
         static let signedIn = "webAppSignedIn"
         static let office = "officeName"
+        static let officeId = "officeId"
         static let hasScanned = "hasScanned"
     }
 
@@ -81,7 +86,7 @@ final class Sync {
         self.kept = kept
         self.keychain = keychain
         email = kept.string(forKey: Key.email) ?? ""
-        office = kept.string(forKey: Key.office)
+        (office, officeId) = (kept.string(forKey: Key.office), kept.string(forKey: Key.officeId))
         hasScanned = kept.bool(forKey: Key.hasScanned)
         login = keychain.load(Login.self, "login")
         if login == nil, kept.bool(forKey: Key.signedIn) {
@@ -113,9 +118,17 @@ final class Sync {
         do {
             try await connect(to: server)
         } catch let failure as APIFailure where failure.code == "pairing_unavailable" || failure.isOlderWeb {
-            // The web cannot give the phone a login of its own yet. The one it has works for a week.
+            // The web cannot give the phone a login of its own yet. The one it has works for a week. Whose it is has to be known first,
+            // for something may wait here for another office.
+            do {
+                let me = try await RitbyAPI(server: server).me()
+                call(me.office.name, me.office.id)
+                (hasNoList, inStep) = (false, .now)
+            } catch {
+                call(nil, nil)
+                hasNoList = (error as? APIFailure)?.isOlderWeb == true
+            }
             use(Login(server: server, token: nil))
-            await askWhoseItIs()
         }
     }
 
@@ -127,7 +140,8 @@ final class Sync {
             throw APIFailure(status: 0, code: "not_kept", message: "Telefonen kunde inte spara inloggningen. Starta om den och försök igen.")
         }
         let connection = try await RitbyAPI(server: server).connect(with: code, installation: installation, about: about)
-        call(connection.office.name)
+        call(connection.office.name, connection.office.id)
+        hasNoList = false
         use(Login(server: server, token: connection.token))
     }
 
@@ -137,7 +151,7 @@ final class Sync {
         let cookies = HTTPCookieStorage.shared
         cookies.cookies(for: login?.server ?? server)?.forEach(cookies.deleteCookie)
         Passing.clearAll()
-        call(nil)
+        call(nil, nil)
         use(nil)
     }
 
@@ -150,15 +164,19 @@ final class Sync {
         sendNow()
     }
 
-    private func call(_ office: String?) {
-        self.office = office
+    private func call(_ office: String?, _ id: String?) {
+        (self.office, officeId) = (office, id)
         kept.set(office, forKey: Key.office)
+        kept.set(id, forKey: Key.officeId)
     }
 
     private func askWhoseItIs() async {
         guard let api, let me = try? await api.me(), login?.token == api.token else { return }
-        call(me.office.name)
+        let isNew = officeId != me.office.id
+        call(me.office.name, me.office.id)
         inStep = .now
+        // Now it is known which of those that wait are this office's.
+        if isNew { sendNow() }
     }
 
     // MARK: - What waits to be sent
@@ -166,7 +184,7 @@ final class Sync {
     /// As soon as a scan is finished, before anybody has said what is to become of it. What comes back is what it is
     /// called in `queue` for as long as it is only here.
     func keep(scan: Data, roomPlan: Data?, name: String?, label: House.Label? = nil, isPartial: Bool = false) async throws -> String {
-        let file = try await outbox.keep(scan: scan, roomPlan: roomPlan, name: name, label: label, isPartial: isPartial)
+        let file = try await outbox.keep(scan: scan, roomPlan: roomPlan, name: name, label: label, isPartial: isPartial, office: login == nil ? nil : officeId)
         await count()
         hasScanned = true
         kept.set(true, forKey: Key.hasScanned)
@@ -175,7 +193,7 @@ final class Sync {
 
     /// When the person presses "Spara". It goes by itself from here on: now, when the network is back, or when somebody has signed in.
     func save(_ file: String) async throws {
-        try await outbox.release(file)
+        try await outbox.release(file, office: login == nil ? nil : officeId)
         await count()
         // What was said last was about another one.
         if login != nil { message = nil }
@@ -203,6 +221,7 @@ final class Sync {
     func words(for scan: Outbox.Waiting) -> String {
         if scan.asks { return "Finns den redan på webben?" }
         if let why = scan.refusal { return why }
+        if isOthers(scan) { return "Hör till ett annat kontor" }
         if login == nil { return "Väntar på att ni loggar in" }
         return message ?? "Sparas"
     }
@@ -245,7 +264,7 @@ final class Sync {
 
                 // Also for what was finished during the call just now.
                 onSending(true)
-                let outcome = await outbox.sendAll(with: api)
+                let outcome = await outbox.sendAll(with: api, for: officeId, except: Set(queue.filter(isOthers).map(\.file)))
                 onSending(false)
                 await count()
                 switch outcome {
@@ -313,7 +332,7 @@ final class Sync {
     /// Asks whether something has changed. Without a network the list stays as it was.
     func refresh() async {
         guard let api else { return }
-        if office == nil { await askWhoseItIs() }
+        if office == nil || officeId == nil { await askWhoseItIs() }
         do {
             if let page = try await api.scans(since: tag), login?.token == api.token {
                 (scans, next, hasMore, tag) = (page.scans, page.next, page.next != nil, page.tag)

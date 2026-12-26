@@ -61,6 +61,7 @@ nonisolated struct Me: Decodable {
     var limits: Limits
 
     nonisolated struct Office: Decodable {
+        var id: String?
         var name: String
         var accent: String
         var logo: Logo
@@ -89,7 +90,10 @@ nonisolated enum PairingCode {
 }
 
 nonisolated struct Connection: Decodable {
-    nonisolated struct Office: Decodable { var name: String }
+    nonisolated struct Office: Decodable {
+        var id: String?
+        var name: String
+    }
     var token: String
     var office: Office
 }

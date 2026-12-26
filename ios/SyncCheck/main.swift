@@ -16,16 +16,17 @@ nonisolated func scanJSON(_ id: Int, _ name: String) -> String {
     #"{"id":\#(id),"name":"\#(name)","title":"\#(name)","sentAt":"2026-12-25T10:00:00Z","isChanged":false,"isSaved":false,"isMine":true,"canDelete":true,"thumb":"/t?v=1","sheet":"/s?v=1"}"#
 }
 let phone = #"{"id":"a","name":"iPhone","waiting":0}"#
-let connected = #"{"token":"v1.ny","tokenExpiresAt":"2027-06-22T14:42:29Z","phone":\#(phone),"office":{"id":"konto-1","name":"Testkontoret"}}"#
+/// Whose account it is that one signs in with.
+nonisolated(unsafe) var konto = "konto-1"
 let html = Web.Answer(status: 404, json: "<html>This page could not be found</html>")
 
 /// The web as it is with everything in place.
 let whole: @Sendable (Web.Call) -> Web.Answer? = { call in
     switch (call.method, call.path) {
     case ("POST", "/api/auth/login"): .init(json: #"{"success":true,"role":"user"}"#)
-    case ("POST", "/api/app/v1/devices"), ("POST", "/api/app/v1/devices/pair"): .init(status: 201, json: connected)
+    case ("POST", "/api/app/v1/devices"), ("POST", "/api/app/v1/devices/pair"): .init(status: 201, json: #"{"token":"v1.ny","tokenExpiresAt":"2027-06-22T14:42:29Z","phone":\#(phone),"office":{"id":"\#(konto)","name":"Testkontoret"}}"#)
     case ("PUT", "/api/app/v1/devices/this"): .init(json: #"{"phone":\#(phone),"token":null}"#)
-    case ("GET", "/api/app/v1/me"): .init(json: ##"{"office":{"name":"Testkontoret","accent":"#000","logo":{"onLight":"","onDark":""}},"limits":{"scanBytes":4000000}}"##)
+    case ("GET", "/api/app/v1/me"): .init(json: ##"{"office":{"id":"\##(konto)","name":"Testkontoret","accent":"#000","logo":{"onLight":"","onDark":""}},"limits":{"scanBytes":4000000}}"##)
     case ("GET", _) where call.path.hasPrefix("/api/app/v1/scans?"): .init(json: #"{"scans":[\#(scanJSON(1, "Ekvägen 12"))],"total":1,"next":null}"#, headers: ["ETag": "\"1\""])
     case ("DELETE", "/api/app/v1/scans/1"): .init()
     case ("PUT", _) where call.path.hasPrefix("/api/app/v1/scans/"): .init(status: 201, json: #"{"scan":\#(scanJSON(1, "Ekvägen 12")),"created":true}"#)
@@ -145,7 +146,7 @@ do {
     Web.forgetCalls()
     let file = try await sync.add(scan: scan, roomPlan: nil, name: "Ekvägen 12")
     await until("it says why") { sync.message != nil }
-    check(sync.pending == [file] && phone.files == 1, "the scan waits")
+    check(sync.pending == [file] && phone.files == 2, "the scan waits, and beside it stands whose it is")
     check(sync.queue.first?.name == "Ekvägen 12" && sync.queue.first?.refusal == nil, "and is seen in the list")
     let tried = Web.calls.first { $0.method == "PUT" && $0.path.contains("/scans/") }!.path
 
@@ -277,6 +278,46 @@ do {
     check(sync.pending == [file] && phone.files == 1, "it waits")
     try await sync.signIn(email: "a@b.se", password: "x")
     await until("it goes by itself") { sync.queue.isEmpty }
+}
+
+// Another office signs in on the phone. What waits for the first one stays here until that one is back, also when the app has been closed
+// and when the web can give no login of the phone's own.
+for hasLogins in [true, false] {
+    konto = "konto-1"
+    let web: @Sendable (Web.Call) -> Web.Answer? = { call in !hasLogins && call.path == "/api/app/v1/devices" ? .no(503, "pairing_unavailable") : whole(call) }
+    Web.answer = web
+    let phone = Phone()
+    var sync = phone.open()
+    let early = try await sync.add(scan: scan, roomPlan: nil, name: "Före")
+    try await sync.signIn(email: "a@ett.se", password: "x")
+    await until("what was made before anybody had signed in goes to the first") { sync.queue.isEmpty && !early.isEmpty }
+    Web.answer = { call in call.method == "PUT" && call.path.contains("/scans/") ? nil : web(call) }
+    let first = try await sync.add(scan: scan, roomPlan: nil, name: "Ett")
+    await until("it waits") { sync.message != nil }
+    check(sync.queue[0].office == "konto-1" && sync.waiting == 1, "it is known whose it is")
+    await sync.signOut()
+    check(sync.words(for: sync.queue[0]) == "Väntar på att ni loggar in", "and nothing more is said about it when nobody is signed in")
+
+    konto = "konto-2"
+    Web.answer = web
+    Web.forgetCalls()
+    try await sync.signIn(email: "b@tva.se", password: "x")
+    _ = try await sync.add(scan: scan, roomPlan: nil, name: "Två")
+    await until("the other office's own goes") { sync.queue.map(\.file) == [first] && sync.inStep != nil }
+    sync = phone.open()
+    sync.sendNow()
+    await sync.refresh()
+    await until("the app has looked") { sync.inStep != nil && sync.queue.count == 1 }
+    try await Task.sleep(for: .milliseconds(100))
+    let sent = Web.calls.filter { $0.method == "PUT" && $0.path.contains("/scans/") }.map { String(decoding: $0.body, as: UTF8.self) }
+    check(sent.count == 1 && sent[0].contains("Två"), "and nothing of the first one's: \(sent.count)")
+    check(sync.waiting == 0 && sync.words(for: sync.queue[0]) == "Hör till ett annat kontor", "which is said")
+
+    await sync.signOut()
+    konto = "konto-1"
+    try await sync.signIn(email: "a@ett.se", password: "x")
+    await until("it goes when the first one is back") { sync.queue.isEmpty && phone.files == 0 }
+    check(!String(decoding: Web.calls.last { $0.method == "PUT" && $0.path.contains("/scans/") }!.body, as: UTF8.self).contains("konto"), "and the request is as it was")
 }
 
 // The server falls over on one scan: the others go, and that one is tried again.

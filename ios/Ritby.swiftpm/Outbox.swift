@@ -32,6 +32,8 @@ actor Outbox {
         var refusal: String?
         /// Which floor it is, and of which house. A home with one floor has none until it is saved, and then no name for the floor.
         var label: House.Label?
+        /// The office that was signed in when it was made, by its own id. Nil when nobody was, or on a web that does not say.
+        var office: String?
         var id: String { file }
     }
 
@@ -60,7 +62,7 @@ actor Outbox {
     }
 
     /// As soon as the scan is finished. From here on it is safe. Returns what it is called, to follow it by.
-    func keep(scan: Data, roomPlan: Data?, name: String?, label: House.Label? = nil, isPartial: Bool = false) throws -> String {
+    func keep(scan: Data, roomPlan: Data?, name: String?, label: House.Label? = nil, isPartial: Bool = false, office: String? = nil) throws -> String {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         // The time comes first in the name, for the oldest to come first. The files' own dates would need
         // a reason in PrivacyInfo.xcprivacy.
@@ -76,8 +78,17 @@ actor Outbox {
             // A full phone may still have room for the scan itself, which is a hundredth of the rest.
             try RitbyAPI.body(scan: scan, roomPlan: nil, name: name, label: label).write(to: place, options: .atomic)
         }
+        give(file, to: office)
         return file
     }
+
+    /// Another office may sign in on this phone before the scan has been sent. It is written once, beside the scan: the web is told of
+    /// the office by the login, and the request stays as it is.
+    private func give(_ file: String, to office: String?) {
+        if let office, owner(of: file) == nil { try? Data(office.utf8).write(to: ownerMark(of: file), options: .atomic) }
+    }
+    private func owner(of file: String) -> String? { try? String(contentsOf: ownerMark(of: file), encoding: .utf8) }
+    private func ownerMark(of file: String) -> URL { folder.appending(path: "\(file).office") }
 
     /// Another address. Also for one that is being sent just now: it is given its name when it has arrived.
     func name(_ file: String, _ name: String?) throws { try rewrite(file) { try RitbyAPI.body($0, named: name) } }
@@ -113,8 +124,9 @@ actor Outbox {
     }
 
     /// When the person presses "Spara", or says that one that may have arrived has not.
-    func release(_ file: String) throws {
+    func release(_ file: String, office: String? = nil) throws {
         guard file != underWay, let place = place(of: file) else { return }
+        give(file, to: office)
         try move(place, to: .json)
         refused[file] = nil
         try? FileManager.default.removeItem(at: mark(of: file))
@@ -134,7 +146,8 @@ actor Outbox {
             guard let request = request(in: file) else { return nil }
             return Waiting(
                 file: called(file), name: request.name, sheet: request.scan, isPartial: called(file).contains(Self.partial),
-                isSaved: step(of: file) != .kept, asks: unsure.contains(called(file)), refusal: refused[called(file)], label: request.label
+                isSaved: step(of: file) != .kept, asks: unsure.contains(called(file)), refusal: refused[called(file)], label: request.label,
+                office: owner(of: called(file))
             )
         }
     }
@@ -147,16 +160,20 @@ actor Outbox {
         (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Request.self, from: $0) }
     }
 
-    /// Sends what waits, one at a time. Without a network it stops at the first, for the next would have to wait as well.
-    func sendAll(with api: RitbyAPI) async -> Outcome {
+    /// Sends what waits, one at a time. Without a network it stops at the first, for the next would have to wait as well. `office` is
+    /// the one that is signed in, and `others` are the scans that are not for it.
+    func sendAll(with api: RitbyAPI, for office: String?, except others: Set<String>) async -> Outcome {
         var late: Outcome?
         var passed: Set<String> = []
         func isNext(_ file: URL) -> Bool {
             step(of: file) != .kept && refused[called(file)] == nil && !unsure.contains(called(file)) && !passed.contains(called(file))
+                && !others.contains(called(file))
         }
         while let file = files().first(where: isNext), let id = id(of: file) {
             underWay = called(file)
             defer { underWay = nil }
+            // Made before anybody had signed in: from here on it is this office's, also if the answer is lost.
+            give(called(file), to: office)
             let name = request(in: file)?.name
             do {
                 let plan: Int
@@ -281,7 +298,7 @@ actor Outbox {
     /// Throws away a scan, when the person says so.
     func discard(_ file: String) {
         if let place = place(of: file) { try? FileManager.default.removeItem(at: place) }
-        try? FileManager.default.removeItem(at: mark(of: file))
+        for mark in [mark(of: file), ownerMark(of: file)] { try? FileManager.default.removeItem(at: mark) }
         refused[file] = nil
         unsure.remove(file)
     }
