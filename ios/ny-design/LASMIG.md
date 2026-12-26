@@ -1,6 +1,8 @@
 # Ritby på iPhone, att granska
 
-Till Rodan. Det här är Antons förslag på hela appen runt din skanning. Grenen heter `app-ny-design` och utgår från din senaste commit på `main` (`d9d080c`). Du bestämmer vad som ska med, och du får ändra vad du vill.
+Till Rodan. Det här är Antons förslag på hela appen runt din skanning, och på åtta förbättringar av själva skanningen. Allt ligger i en enda gren, `app-ny-design`, som utgår från din senaste commit på `main` (`d9d080c`). Du bestämmer vad som ska med, och du får ändra vad du vill.
+
+Börja här. Det som gäller skanningen står i [SKANNING.md](SKANNING.md).
 
 ![Sidorna](bilder.jpg)
 
@@ -8,7 +10,7 @@ Till Rodan. Det här är Antons förslag på hela appen runt din skanning. Grene
 
 Det man gör ute i en bostad ligger först: skanna, och fota en gammal ritning. Allt annat som webben kan finns också, men längre bak.
 
-- **Skanna.** Ett tryck till kameran. När man är klar ligger planen på sitt ark med adressen på. **Spara**, och den lägger sig bland de andra. Den finns på webben i samma stund, eller så fort det finns nät. Ingen behöver skicka något.
+- **Skanna.** Ett tryck till kameran. En liten plan växer medan man går. När man är klar ligger planen på sitt ark med adressen på. Där svarar man på vad som finns bakom glaset, ritar en balkong, och lägger till en våning eller ett rum. **Spara**, och den lägger sig bland de andra. Den finns på webben i samma stund, eller så fort det finns nät. Ingen behöver skicka något.
 - **Planritningar.** Allt kontoret har, både det som skannats och det som ritats om, med det nyaste först. Dela som PDF eller bild, byt adress, bläddra mellan våningar, jämför med den gamla, redigera, ta bort.
 - **Konto.** Kontorets logga, om allt är synkat, credits kvar, och vägen till mallen, kontoret och telefonerna.
 - **En gammal ritning** fotas i appen, eller väljs bland bilder och filer. Telefonen hittar pappret, rätar upp det och säger till innan bilden skickas om den är suddig, mörk, sned eller avklippt. "Använd ändå" finns alltid. Flera våningar blir ett hus. Medan den ritas går det att stänga appen.
@@ -19,12 +21,13 @@ Den får samma app, men första fliken heter **Ny** och handlar om gamla ritning
 
 ## Orört
 
-Skanningen är din: `RoomCaptureScreen.swift`, `RoomPlanExport.swift`, `ScanPlan.swift`, `MeshSummary.swift`, `ScanFiles.swift` och `WebAppClient.swift`. Bundle-id, team, versionsnummer och länkflaggan är också orörda.
+Skanningen är din. `RoomPlanExport.swift`, `ScanPlan.swift`, `MeshSummary.swift`, `ScanFiles.swift` och `WebAppClient.swift` är som du lämnade dem. `RoomCaptureScreen.swift` har fått tre små tillägg med tomma standardvärden, så ditt eget anrop fungerar oförändrat. De står i SKANNING.md. Bundle-id, team, versionsnummer och länkflaggan är också orörda.
 
 ## Vad som har ändrats sedan du sist såg grenen
 
 Grenen på GitHub stod på `82903bd`. Sedan dess:
 
+- Skanningen har fått åtta delar: inget försvinner om den avbryts, rum och yta under planen, en rad innan bostaden blir för stor eller telefonen för varm, lampa, planen som växer, glas och balkonger, flera våningar och ett rum till. Varje del är en commit, och de som syns medan man skannar eller på arket går att stänga av i `ScanParts.swift`. SKANNING.md har resten.
 - `ScansView.swift` är borta. Listan är nu `PlansView.swift`, och en plan öppnas i `PlanView.swift`.
 - `ScanFlow.swift`, `ResultView.swift` och `StartView.swift` är omgjorda: "Skicka till kontoret" heter nu **Spara**.
 - `Outbox.swift`, `Sync.swift` och `RitbyAPI.swift` skiljer på en skanning som är sparad och en som bara är klar. En klar skanning som ingen har sparat ligger kvar på första sidan.
@@ -51,6 +54,8 @@ Kör den på din iPhone som vanligt. Varje commit är en del för sig.
 | Skanna och spara | ja | ja |
 | Fota en gammal ritning | ja | ja |
 | Färdiga planritningar i listan | ja | ja |
+| Flera våningar som ett hem i listan | nej, en plan för varje våning | ja |
+| Balkonger på kontorets blad | nej, bara i telefonen och i skanningen | ja |
 | Mallen, kontoret, telefonerna och ritverktyget | nej, raderna syns inte | ja |
 | Kontorets logga och credits | nej, namnet står där i stället | ja |
 
@@ -60,7 +65,7 @@ Nya webben ligger inte ute än. `POST /api/app/v1/session` växlar telefonens eg
 
 Appen är byggd och klickad igenom på en Mac, med en låtsaskamera och en låtsaswebb. Den har aldrig körts på en iPhone. Det här behöver alltså en människa se.
 
-**Skanningen**
+**Skanningen.** Proven för de åtta delarna står i SKANNING.md, med de viktigaste först. Det här är resten:
 
 - [ ] Första gången kommer frågan om platsen och sedan om kameran. Säg nej till kameran en gång: du ska få en väg till Inställningar.
 - [ ] Skanningen startar, stoppar och startar om som förut, också efter **Skanna om**.
