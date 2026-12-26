@@ -57,6 +57,8 @@ extension Sync {
     static func onThisPhone() -> Sync {
         let sync = Sync(outbox: Outbox(), about: .thisOne)
         sync.onSending = TimeToFinish().hold
+        // What was left of a scan if the app was closed in the middle of it.
+        Task { await sync.keepLeftOvers() }
         return sync
     }
 }

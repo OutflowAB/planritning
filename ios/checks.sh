@@ -1,0 +1,23 @@
+#!/bin/zsh
+# Every check that needs neither a phone nor a server nor Xcode, one at a time: ios/checks.sh [name …]
+# The ones with `room` read RoomPlan's own types, so they are built for the Mac Catalyst that comes with the Mac's tools.
+cd ${0:a:h}; A=Ritby.swiftpm; T=$(mktemp -d); trap "rm -rf $T" EXIT; only=("$@"); failed=0
+check() {
+  local name=$1; shift
+  (( $#only )) && [[ ${only[(ie)$name]} -gt $#only ]] && return
+  xcrun swiftc -swift-version 6 "$@" $name/*.swift -o $T/$name 2>&1 | grep -E "error" -A6
+  $T/$name $T/${name}Disk && return
+  echo "FAILED: $name"; failed=1
+}
+app=(-default-isolation MainActor)
+sdk=$(xcrun --show-sdk-path)
+room=($app -parse-as-library -target arm64-apple-ios17.0-macabi -sdk $sdk -Fsystem $sdk/System/iOSSupport/System/Library/Frameworks
+  -I $sdk/System/iOSSupport/usr/lib/swift -L $sdk/System/iOSSupport/usr/lib/swift)
+queue=($A/{ScanPlan,WebAppClient,RitbyAPI,Outbox,Sync,Keychain,PairingLink,HomeModel}.swift)
+
+check ScanPlanCheck $A/{ScanPlan,MeshSummary}.swift
+check HomeModelCheck $A/{ScanPlan,HomeModel,AddressParts}.swift
+check SyncCheck $app $queue
+check ScanDraftCheck $app $queue $A/ScanDraft.swift
+check ScanWalkCheck $room $queue $A/{ScanDraft,ScanEnd,ScanWalk,RoomCaptureScreen,RoomPlanExport}.swift
+exit $failed

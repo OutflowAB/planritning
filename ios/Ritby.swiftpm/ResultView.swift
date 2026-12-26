@@ -28,8 +28,8 @@ struct ResultView: View {
     let address: String
     /// The address is what the phone thinks, and nobody has said that it is right.
     let isGuess: Bool
-    /// RoomPlan stopped by itself, so a part of the home may be missing.
-    let limitReached: Bool
+    /// The scan stopped by itself, so a part of the home may be missing.
+    let end: ScanEnd?
     let sending: Sending
     let onEditAddress: () -> Void
     let onSend: () -> Void
@@ -96,8 +96,8 @@ struct ResultView: View {
                 .accessibilityElement(children: .combine)
                 .transition(.scale(scale: 0.85).combined(with: .opacity))
             case .ready, .sending:
-                if limitReached {
-                    Text("Skanningen blev för stor och stoppades. Det som hann skannas är med. Skanna resten för sig.")
+                if let end {
+                    Text(end.words)
                         .foregroundStyle(Color.ritbySignal)
                 } else {
                     Text(home.contents)

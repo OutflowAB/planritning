@@ -1,0 +1,87 @@
+import Foundation
+import RoomPlan
+
+// Checks what becomes of a scan that does not end with "Klar" and a finished room. It reads RoomPlan's own types, so it is built for
+// Mac Catalyst: ios/checks.sh ScanWalkCheck. The camera itself can only be tried on a phone.
+
+func check(_ condition: Bool, _ message: String, line: Int = #line) {
+    if !condition {
+        print("FAIL (line \(line)): \(message)")
+        exit(1)
+    }
+}
+
+@main struct Check {
+    static func main() async throws {
+        let root = URL(filePath: CommandLine.arguments[1]), drafts = root.appending(path: "Utkast")
+        func left() async -> [ScanDraft] { await DraftFolder(folder: drafts).leftOvers().map(\.draft) }
+        func walk() -> ScanWalk { ScanWalk(draft: DraftKeeper(in: DraftFolder(folder: drafts), pause: 0)) }
+        func wait() async { try? await Task.sleep(for: .milliseconds(60)) }
+
+        var maker = RoomMaker()
+        maker.room("kitchen", 0, 0, 4, 3)
+        let kitchen = try maker.made()
+        maker.room("bedroom", 4, 0, 3, 3)
+        let home = try maker.made(), nothing = try RoomMaker().made()
+        check(ScanPlan(capturedRoom: home).walls.count == 8 && ScanPlan(capturedRoom: home).doors.count == 2, "the made-up rooms are read as rooms")
+
+        // What the scanning view does with RoomPlan's answers.
+        func answer(_ room: CapturedRoom, _ error: (any Error)?) -> (room: CapturedRoom?, isFailure: Bool, end: ScanEnd?) {
+            let walk = walk()
+            var got: (CapturedRoom?, Bool) = (nil, false)
+            let screen = RoomCaptureScreen(stopRequested: false, onFinish: { _ in })
+            let coordinator = screen.makeCoordinator()
+            coordinator.onEndedEarly = walk.ended
+            coordinator.onFinish = { if case .success(let room) = $0 { got = (room, false) } else { got = (nil, true) } }
+            coordinator.captureView(didPresent: room, error: error)
+            return (got.0, got.1, walk.end)
+        }
+        typealias Failed = RoomCaptureSession.CaptureError
+        check(answer(home, nil).room != nil && answer(home, nil).end == nil, "an ordinary scan has no reason")
+        for (error, end) in [(Failed.deviceTooHot, ScanEnd.tooHot), (.worldTrackingFailure, .lostItsPlace), (.exceedSceneSizeLimit, .tooLarge), (.internalError, .somethingElse)] {
+            check(answer(home, error).room?.walls.count == 8 && answer(home, error).end == end, "\(error) keeps the room and says why")
+        }
+        check(answer(nothing, Failed.deviceTooHot).isFailure, "without a wall there is nothing to keep")
+
+        // What comes of it: RoomPlan's room, or else what it had found until then.
+        var one = walk()
+        one.saw(kitchen)
+        check(one.best(of: .success(home))?.walls.count == 8 && one.end == nil, "RoomPlan's own room is the best there is")
+        one = walk()
+        one.saw(home)
+        check(one.best(of: .failure(Failed.deviceTooHot))?.walls.count == 8 && one.end == .tooHot, "an error without a room")
+        one = walk()
+        one.saw(home)
+        check(one.best(of: .success(nothing))?.walls.count == 8 && one.end == .somethingElse, "an empty answer after eight walls")
+        one = walk()
+        check(one.best(of: .success(nothing)) == nil && one.end == .noWalls, "nothing was ever found")
+        one = walk()
+        check(one.best(of: .failure(Failed.worldTrackingFailure)) == nil && one.end == .lostItsPlace, "an error before the first wall")
+
+        // The app is left in the middle. What is seen after that is not trusted, and the first reason stays.
+        await wait()
+        try FileManager.default.removeItem(at: drafts)
+        one = walk()
+        one.saw(kitchen)
+        one.saw(home)
+        one.hold()
+        one.saw(kitchen)
+        await wait()
+        var drafted = await left()
+        check(drafted.count == 1 && drafted[0].floors[0].walls.count == 8, "the newest is on the disk as soon as the app is left")
+        check(one.isCut, "and it is known that it was")
+        one.cut()
+        one.ended(Failed.worldTrackingFailure)
+        check(one.end == .leftTheApp && one.best(of: .failure(Failed.worldTrackingFailure))?.walls.count == 8, "what follows from it is not the reason")
+        await one.finish()
+        drafted = await left()
+        check(drafted.isEmpty, "no draft beside a scan that is kept")
+        // Nothing had been found when it was left.
+        one = walk()
+        one.hold()
+        one.cut()
+        check(one.best(of: .success(nothing)) == nil && one.end == .leftTheApp, "left before the first wall")
+        print("ScanWalkCheck: OK")
+        exit(0)
+    }
+}
