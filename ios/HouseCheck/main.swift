@@ -263,6 +263,17 @@ nonisolated final class Settings: UserDefaults, @unchecked Sendable {
         try await home.add(entrance, home.next(.down)!.goal, end: nil)
         check(home.floors.count == 3 && sync.queue.count == 3, "and it can be tried again")
 
+        // MARK: One floor, saved
+        await home.throwAway()
+        home = HouseInHand(sync: sync)
+        home.address = "Ekvägen 9"
+        try await home.add(entrance, end: nil)
+        let file = home.id
+        try await home.save()
+        let whole = request(file)
+        check(whole["house"] as? [String: AnyHashable] == ["run": home.house.run, "level": 50] && whole["floor"] == nil && home.id == home.house.run,
+              "it is a house with one floor, which has no name")
+
         clear()
         print("HouseCheck: OK")
         exit(0)

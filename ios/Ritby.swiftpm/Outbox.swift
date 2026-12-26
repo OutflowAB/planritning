@@ -30,7 +30,7 @@ actor Outbox {
         var asks: Bool
         /// Why it was not taken. Then it waits for the person and not for the network.
         var refusal: String?
-        /// Which floor it is, and of which house. Nil for a home with one floor.
+        /// Which floor it is, and of which house. A home with one floor has none until it is saved, and then no name for the floor.
         var label: House.Label?
         var id: String { file }
     }

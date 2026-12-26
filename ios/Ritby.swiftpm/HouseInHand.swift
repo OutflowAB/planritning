@@ -2,8 +2,9 @@ import Foundation
 import Observation
 import RoomPlan
 
-/// The home that has just been scanned, with every floor of it. Most homes have one, and then nothing here is seen or sent: the
-/// request is the same as for a home that nobody has asked about.
+/// The home that has just been scanned, with every floor of it. Most homes have one, and then nothing here is seen. It is
+/// saved as a house all the same, without a name for its floor: the web shows such a house as any other plan, and has something to add
+/// another floor to.
 @Observable
 final class HouseInHand {
     private(set) var house = House()
@@ -24,7 +25,7 @@ final class HouseInHand {
     var id: String { floors.lazy.compactMap { self.told[$0.id]?.house.run }.first ?? floors.first?.file ?? "" }
 
     @ObservationIgnored private let sync: Sync
-    /// What the queue has been told of each. Nothing for a home with one floor that nobody has added to.
+    /// What the queue has been told of each. Nothing before it is saved, for a home with one floor that nobody has added to.
     @ObservationIgnored private var told: [HomeInHand.ID: House.Label] = [:]
     /// The last walk, for as long as it can be divided another way.
     private var walked: Walked?
