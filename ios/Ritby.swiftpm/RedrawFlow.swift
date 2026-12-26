@@ -180,7 +180,7 @@ struct RedrawFlow: View {
                         Button("Försök igen", action: handOver).buttonStyle(.ritbyMain)
                     }
                 } else if isAsking {
-                    TableWords(words: ready.count > 1 ? "Bilderna skickas till OpenAI, som ritar om dem för vår räkning." : "Bilden skickas till OpenAI, som ritar om den för vår räkning.") {
+                    TableWords(words: "Ritby ritar om \(ready.count > 1 ? "bilderna" : "bilden") åt er, med hjälp av en extern AI-tjänst.") {
                         Button("Godkänn och fortsätt") {
                             isAllowed = true
                             handOver()
