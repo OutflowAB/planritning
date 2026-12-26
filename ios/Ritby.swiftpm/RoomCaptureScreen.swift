@@ -8,8 +8,10 @@ import SwiftUI
 struct RoomCaptureScreen: UIViewRepresentable {
     var stopRequested: Bool
     var onFinish: (Result<CapturedRoom, any Error>) -> Void
-    /// Called just before `onFinish` when the scan hit RoomPlan's size limit but still gave a room.
+    /// Called just before `onFinish` when the scan ended by itself but still gave a room.
     var onLimitReached: () -> Void = {}
+    /// Called after it, with why.
+    var onEndedEarly: (any Error) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(onFinish: onFinish, onLimitReached: onLimitReached)
@@ -25,6 +27,7 @@ struct RoomCaptureScreen: UIViewRepresentable {
     func updateUIView(_ view: RoomCaptureView, context: Context) {
         context.coordinator.onFinish = onFinish
         context.coordinator.onLimitReached = onLimitReached
+        context.coordinator.onEndedEarly = onEndedEarly
         if stopRequested, !context.coordinator.isStopped {
             context.coordinator.isStopped = true
             view.captureSession.stop()
@@ -42,6 +45,7 @@ struct RoomCaptureScreen: UIViewRepresentable {
     final class Coordinator: NSObject, @preconcurrency RoomCaptureViewDelegate {
         var onFinish: (Result<CapturedRoom, any Error>) -> Void
         var onLimitReached: () -> Void
+        var onEndedEarly: (any Error) -> Void = { _ in }
         var isStopped = false
 
         init(onFinish: @escaping (Result<CapturedRoom, any Error>) -> Void, onLimitReached: @escaping () -> Void) {
@@ -60,9 +64,11 @@ struct RoomCaptureScreen: UIViewRepresentable {
 
         func captureView(didPresent processedResult: CapturedRoom, error: (any Error)?) {
             if let error {
-                // Too big a scene ends the scan, but RoomPlan still builds the room scanned so far.
-                if (error as? RoomCaptureSession.CaptureError) == .exceedSceneSizeLimit {
+                // Too big a scene ends the scan, and so do heat and a phone that lost its place, but RoomPlan still
+                // builds the room scanned so far.
+                if (error as? RoomCaptureSession.CaptureError) == .exceedSceneSizeLimit || !processedResult.walls.isEmpty {
                     onLimitReached()
+                    onEndedEarly(error)
                     onFinish(.success(processedResult))
                 } else {
                     onFinish(.failure(error))
