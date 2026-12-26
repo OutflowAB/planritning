@@ -104,6 +104,22 @@ for odd in [plan([]), plan([wall(1, 1, 1, 1)]), plan([wall(0, 0, 3, 0, nil)]), p
     check(home.size.x.isFinite && home.size.y.isFinite, "and it has a size")
 }
 
+// The name of a room, on a page where a metre is 20 points long.
+let words = CGSize(width: 40, height: 9)
+/// The walls of a room of this width, five metres deep, round the middle of the page.
+func sides(_ wide: Double) -> [CGRect] {
+    [CGRect(x: -wide * 10 - 3, y: -50, width: 3, height: 100), CGRect(x: wide * 10, y: -50, width: 3, height: 100)]
+}
+func spot(_ things: [CGRect]) -> (at: CGPoint, scale: CGFloat) { HomeModel.spot(for: words, near: .zero, clearOf: things, metre: 20) }
+check(spot(sides(4)).at == .zero && spot(sides(4)).scale == 1, "in the middle of an ordinary room")
+let aside = spot(sides(4) + [CGRect(x: -8, y: -8, width: 16, height: 16)])
+check(aside.scale == 1 && abs(aside.at.y) >= 12, "past the toilet")
+for wide in stride(from: 1.5, through: 2.11, by: 0.1) {
+    let (at, scale) = spot(sides(wide)), edge = CGFloat(wide * 10)
+    check(scale < 1 && scale >= 0.6 && at.x + 20 * scale <= edge && at.x - 20 * scale >= -edge, "smaller in a room of \(wide) m, and never over its walls")
+}
+check(spot(sides(1)).at == .zero, "a cupboard keeps its name in the middle")
+
 // The address: the number is what tells one sheet from the next.
 func parts(_ address: String) -> [String] { [AddressParts(address).street, AddressParts(address).number] }
 check(parts("Ekvägen 12 B") == ["Ekvägen ", "12 B"], "street and number")

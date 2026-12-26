@@ -150,19 +150,13 @@ private struct Drawing: View, Animatable {
                 .tracking(0.5)
                 .foregroundStyle(dark))
             let size = name.measure(in: CGSize(width: 400, height: 40))
-            let middle = place(room.center)
-            let spot = Self.steps.lazy.map { CGPoint(x: middle.x + $0.x * scale, y: middle.y + $0.y * scale) }.first { spot in
-                let words = CGRect(x: spot.x - size.width / 2, y: spot.y - size.height / 2, width: size.width, height: size.height).insetBy(dx: -1.5, dy: 0)
-                return !inTheWay.contains { $0.intersects(words) }
-            }
-            context.draw(name, at: spot ?? middle)
+            let spot = HomeModel.spot(for: size, near: place(room.center), clearOf: inTheWay, metre: scale)
+            var context = context
+            context.translateBy(x: spot.at.x, y: spot.at.y)
+            context.scaleBy(x: spot.scale, y: spot.scale)
+            context.draw(name, at: .zero)
         }
     }
-
-    /// Where a name may move to, in metres and the nearest first.
-    private static let steps: [CGPoint] = stride(from: -0.8, through: 0.8, by: 0.2)
-        .flatMap { x in stride(from: -0.8, through: 0.8, by: 0.2).map { CGPoint(x: x, y: $0) } }
-        .sorted { hypot($0.x, $0.y) < hypot($1.x, $1.y) }
 
     private static let fixtures: Set = [
         "toilet", "bathtub", "sink", "stove", "refrigerator", "dishwasher", "washerDryer", "oven", "storage", "fireplace", "stairs",
