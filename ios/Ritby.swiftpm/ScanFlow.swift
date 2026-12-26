@@ -27,6 +27,7 @@ struct ScanFlow: View {
         /// What the queue calls it.
         var file: String
         var home: HomeModel
+        var facts: HomeFacts
         /// To share by hand.
         var files: [URL]
     }
@@ -66,7 +67,7 @@ struct ScanFlow: View {
             (_address, _isOwnAddress, _isHere) = (State(initialValue: ""), State(initialValue: false), State(initialValue: true))
             return
         }
-        _phase = State(initialValue: .finished(Finished(file: scan.file, home: HomeModel(scan.scan), files: Self.toShare(scan.scan))))
+        _phase = State(initialValue: .finished(Finished(file: scan.file, home: HomeModel(scan.scan), facts: HomeFacts(of: scan.scan), files: Self.toShare(scan.scan))))
         _walk = State(initialValue: ScanWalk(end: scan.isPartial ? .somethingElse : nil))
         (_address, _isOwnAddress, _isHere) = (State(initialValue: scan.name ?? ""), State(initialValue: true), State(initialValue: false))
     }
@@ -178,6 +179,7 @@ struct ScanFlow: View {
     private func result(_ scan: Finished) -> some View {
         ResultView(
             home: scan.home,
+            facts: scan.facts,
             office: sync.office,
             address: address,
             isGuess: !isOwnAddress && sending == .ready && !address.isEmpty,
@@ -288,7 +290,7 @@ struct ScanFlow: View {
                 await walk.finish()
                 // Only for sharing by hand, so it is no matter if there is no room for them.
                 let files = (try? ScanFiles(room: room)).map { [$0.plan, $0.roomPlan] } ?? Self.toShare(scan)
-                phase = .finished(Finished(file: file, home: HomeModel(scan), files: files))
+                phase = .finished(Finished(file: file, home: HomeModel(scan), facts: HomeFacts(of: room, as: scan), files: files))
                 // The address may have come while it was being written.
                 writeAddress()
             } catch {

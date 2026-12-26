@@ -24,6 +24,7 @@ struct ResultView: View {
     }
 
     let home: HomeModel
+    let facts: HomeFacts
     var office: String? = nil
     let address: String
     /// The address is what the phone thinks, and nobody has said that it is right.
@@ -100,7 +101,7 @@ struct ResultView: View {
                     Text(end.words)
                         .foregroundStyle(Color.ritbySignal)
                 } else {
-                    Text(home.contents)
+                    Text(facts.words ?? home.contents)
                 }
                 if isGuess {
                     Text(address.contains(where: \.isNumber) ? "Stämmer adressen? Tryck för att ändra." : "Vilket nummer? Tryck för att skriva det.")

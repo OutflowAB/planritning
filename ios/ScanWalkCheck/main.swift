@@ -25,6 +25,15 @@ func check(_ condition: Bool, _ message: String, line: Int = #line) {
         let home = try maker.made(), nothing = try RoomMaker().made()
         check(ScanPlan(capturedRoom: home).walls.count == 8 && ScanPlan(capturedRoom: home).doors.count == 2, "the made-up rooms are read as rooms")
 
+        // What is said under the plan, out of RoomPlan's own surfaces.
+        let facts = HomeFacts(of: home, as: ScanPlan(capturedRoom: home))
+        check(facts.rooms == 2 && abs(facts.area! - 21) < 0.01 && abs(facts.height! - 2.4) < 0.001, "two rooms, 21 m², 2.4 m: \(facts)")
+        var stairs = RoomMaker()
+        stairs.room("kitchen", 0, 0, 4, 3)
+        stairs.room("bedroom", 0, 0, 4, 3, floor: 2.7)
+        let both = try stairs.made()
+        check(HomeFacts(of: both, as: ScanPlan(capturedRoom: both)).area == nil, "two storeys on each other have no area")
+
         // What the scanning view does with RoomPlan's answers.
         func answer(_ room: CapturedRoom, _ error: (any Error)?) -> (room: CapturedRoom?, isFailure: Bool, end: ScanEnd?) {
             let walk = walk()
