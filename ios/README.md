@@ -96,30 +96,17 @@ swiftc -swift-version 6 ios/Ritby.swiftpm/ScanPlan.swift ios/Ritby.swiftpm/MeshS
 ```
 
 - `HomeModel.swift` gör skanningen till en ritning: väggar med hela hörn, hål för dörrar och öppningar,
-  och hela hemmet rätvinkligt mot sidan. `HomeDrawing.swift` ritar det, som modell eller som plan.
-
-```bash
-swiftc -swift-version 6 ios/Ritby.swiftpm/{ScanPlan,HomeModel,AddressParts}.swift ios/HomeModelCheck/main.swift -o /tmp/home-check && /tmp/home-check
-```
+  och hela hemmet rätvinkligt mot sidan. `HomeDrawing.swift` ritar det, som modell eller som plan
+  (`ios/checks.sh HomeModelCheck`).
 
 - `Outbox.swift` och `Sync.swift` sparar skanningen i telefonen så fort den är klar och håller appen i takt
-  med webben. De provas mot en låtsaswebb, utan nät och utan telefon:
-
-```bash
-ios/checks.sh SyncCheck
-```
-
-- `OfficeLogo.swift` hämtar kontorets logga och har den kvar i telefonen. Den läser bilder som telefonen gör, så dess
-  prov byggs för Mac Catalyst, som följer med Xcodes kommandoradsverktyg:
-
-```bash
-ios/checks.sh LogoCheck
-```
+  med webben. De provas mot en låtsaswebb, utan nät och utan telefon (`SyncCheck`).
+- `OfficeLogo.swift` hämtar kontorets logga och har den kvar i telefonen (`LogoCheck`).
 
 - `Workspace.swift` håller det som sidorna delar: inloggningen, planerna, ritningarna som ritas om och
   kontorets logga. Där står också om telefonen kan skanna.
 - `Redraws.swift` sparar en fotad ritning på disken och skickar den, en våning i taget, tills webben har
-  ritat den. `PaperCheck.swift` avgör om bilden duger.
+  ritat den (`RedrawCheck`). `PaperCheck.swift` avgör om bilden duger (`PictureCheck`).
 - `WebPageView.swift` visar webbens egna sidor för mallen, kontoret, telefonerna och ritverktyget, utan
   webbens meny.
 

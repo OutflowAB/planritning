@@ -33,8 +33,11 @@ Notes for filling it in:
   user has saved.
 - **Photos or Videos** is the picture of an old floor plan that the user has drawn again. The app asks before
   the first one is sent, and says that an external AI service draws the new plan (App Review Guidelines,
-  5.1.2). The answer is kept on the phone until the user signs out, and then it is asked again. In the app the
-  service has no name; the policy at `/integritet` is where the company is named, so check that it is.
+  5.1.2). The answer is kept on the phone, is good for one office, and is taken back when the user signs out.
+  Nothing that waits is sent without it.
+- **Who the AI company is** is not said in the app, and not in the policy of the new web either: it says "en leverantör
+  av AI för bilder" and gives the name to whoever asks. Apple wants it to be clear who gets the pictures (5.1.2), so the
+  owner decides before the app is sent in whether the policy names the company.
 
 **Privacy Policy URL:** `https://planritning.vercel.app/integritet`
 
@@ -100,9 +103,10 @@ PERMISSIONS
 
 No scan leaves the phone until the user has tapped "Spara" and is signed in, and one that is still waiting
 can be thrown away under "Planritningar". No picture of a drawing leaves it before the user has agreed to
-it. Signing out takes that back. A phone that is signed in also tells its office its name, model, app and
-system version and how many scans are waiting, when it signs in, when the app is opened or gets its network
-back, and when it sends. There is no advertising, analytics or tracking.
+it. Signing out takes that back, and removes the office's plans and every shared file from the phone. A phone
+that is signed in also tells its office its name, model, app and system version and how many scans are waiting,
+when it signs in, when the app is opened or gets its network back, and when it sends. There is no advertising,
+analytics or tracking.
 ```
 
 **Contact:** name, phone and email of someone at Outflow AB who can answer during review.
