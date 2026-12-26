@@ -5,9 +5,12 @@ import UniformTypeIdentifiers
 /// What the full screen opens with: a drawing to photograph, or a home whose drawings are on their way.
 enum Redrawing: Identifiable {
     case new
+    /// A picture or a file that there is already. The camera is not opened, and the phone is not asked for it.
+    case photos, files
     case kept(Redraws.House.ID)
 
     var id: String { if case .kept(let house) = self { house.uuidString } else { "new" } }
+    var isNew: Bool { if case .kept = self { false } else { true } }
 }
 
 /// From an old drawing to a new plan. The camera first, with pictures and files one press away. The paper is lifted out of the
@@ -53,6 +56,10 @@ struct RedrawFlow: View {
     @State private var trouble: String?
     /// The same thing once more, where that may help.
     @State private var again: (() -> Void)?
+    /// Opened to choose a picture or a file, and not for the camera. Whoever chooses none is back where they were.
+    private let picks: Redrawing?
+    /// Something has been chosen and is on its way here.
+    @State private var isFetching = false
     /// Counts what has been begun and left. A camera that has given a picture stands still, and begins anew for the next, and what
     /// was fetched for one that has been left is not shown.
     @State private var tries = 0
@@ -75,10 +82,10 @@ struct RedrawFlow: View {
 
     init(workspace: Workspace, start: Redrawing, onApproved: @escaping (Landing.Paper) -> Void) {
         (self.workspace, self.onApproved) = (workspace, onApproved)
-        if case .kept(let house) = start {
-            (_house, _page) = (State(initialValue: house), State(initialValue: .table))
-        } else {
-            _page = State(initialValue: .camera)
+        switch start {
+        case .new: (_page, picks) = (State(initialValue: .camera), nil)
+        case .photos, .files: (_page, picks) = (State(initialValue: .table), start)
+        case .kept(let house): (_house, _page, picks) = (State(initialValue: house), State(initialValue: .table), nil)
         }
     }
 
@@ -128,10 +135,18 @@ struct RedrawFlow: View {
             if case .success(let files) = answer, !files.isEmpty { open(files) }
         }
         .onChange(of: picked) { if !picked.isEmpty { fetch(picked) } }
+        .task {
+            switch picks {
+            case .photos: isPickingPhotos = true
+            case .files: isPickingFiles = true
+            default: break
+            }
+        }
+        .onChange(of: isPickingPhotos || isPickingFiles) { _, isPicking in if !isPicking { goBackIfNothing() } }
         .alert(trouble ?? "", isPresented: Binding { trouble != nil } set: { if !$0 { trouble = nil } }) {
             if let again {
                 Button("Försök igen", action: again)
-                Button("Avbryt", role: .cancel) { page = .camera }
+                Button("Avbryt", role: .cancel) { if picks == nil { page = .camera } else { dismiss() } }
             } else {
                 Button("OK") {}
             }
@@ -187,7 +202,7 @@ struct RedrawFlow: View {
                     onAnother: { photograph(.floor(below: $0)) },
                     onRetake: { photograph(.again(floor.id)) }
                 )
-            } else {
+            } else if picks == nil || isFetching {
                 SlowWords(words: "Hämtar bilden")
             }
         }
@@ -370,8 +385,17 @@ struct RedrawFlow: View {
 
     // MARK: - Pictures and files that there are already
 
+    /// The picker was closed without anything in it being pressed. What was chosen may be told of a moment after it has closed.
+    private func goBackIfNothing() {
+        guard picks != nil else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            if page == .table, !isFetching, looked == nil, house == nil, trouble == nil, !isPickingPhotos, !isPickingFiles { dismiss() }
+        }
+    }
+
     private func fetch(_ chosen: [PhotosPickerItem]) {
-        (picked, page) = ([], .table)
+        (picked, page, isFetching) = ([], .table, true)
         let mine = tries
         Task {
             var found: [PaperSource] = []
@@ -388,7 +412,7 @@ struct RedrawFlow: View {
     }
 
     private func open(_ files: [URL]) {
-        page = .table
+        (page, isFetching) = (.table, true)
         let mine = tries
         Task {
             let found = await PaperSource.all(in: files)

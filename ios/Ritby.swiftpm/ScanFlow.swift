@@ -13,6 +13,8 @@ enum Scanning: Identifiable {
 struct ScanFlow: View {
     let sync: Sync
     let finder: AddressFinder
+    /// A scan that has come here from another phone is shown and saved also where no new one can be made.
+    let canScan: Bool
     /// It is saved, and on its way from this page to its place among the plans.
     let onSaved: (Landing.Paper) -> Void
 
@@ -60,8 +62,8 @@ struct ScanFlow: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
-    init(sync: Sync, finder: AddressFinder, start: Scanning = .new, onSaved: @escaping (Landing.Paper) -> Void) {
-        (self.sync, self.finder, self.onSaved) = (sync, finder, onSaved)
+    init(sync: Sync, finder: AddressFinder, start: Scanning = .new, canScan: Bool = true, onSaved: @escaping (Landing.Paper) -> Void) {
+        (self.sync, self.finder, self.canScan, self.onSaved) = (sync, finder, canScan, onSaved)
         guard case .kept(let scan) = start else {
             (_phase, _limitReached) = (State(initialValue: .scanning), State(initialValue: false))
             (_address, _isOwnAddress, _isHere) = (State(initialValue: ""), State(initialValue: false), State(initialValue: true))
@@ -181,7 +183,7 @@ struct ScanFlow: View {
             trouble: trouble,
             onEditAddress: { isEditingAddress = true },
             onSave: { save(scan, from: $0) },
-            onScanAgain: scanAgain
+            onScanAgain: canScan ? { scanAgain() } : nil
         )
         .background { RitbyGround() }
         .toolbar {

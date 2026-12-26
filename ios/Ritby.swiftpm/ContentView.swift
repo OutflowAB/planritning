@@ -1,8 +1,8 @@
-import RoomPlan
 import SwiftUI
 
 /// The app's three places. The bar is the system's own, so it is Liquid Glass where the phone has that. The app always
-/// starts on the first, and nothing is fetched there that the scan would have to wait for.
+/// starts on the first, and nothing is fetched there that the scan would have to wait for. On a phone without LiDAR the first
+/// place is about the other half of what Ritby does, and the rest is the same.
 struct ContentView: View {
     private enum Place { case scan, plans, account }
 
@@ -25,27 +25,15 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: $place) {
-            Group {
-                if RoomCaptureSession.isSupported {
-                    StartView(
-                        workspace: workspace, onStart: start, onRedraw: { redraw(.new) }, onSignIn: { isSigningIn = true },
-                        onOpenScan: { scanning = .kept($0) }, onOpenRedraw: { redraw(.kept($0)) }
-                    )
-                } else {
-                    // Without the sensor the phone can still do the other half of what Ritby does.
-                    RitbyMessage(
-                        title: "LiDAR saknas", message: "Skanningen kräver en iPhone Pro med LiDAR-sensor.",
-                        action: workspace.access.isClosed ? nil : "Fota en gammal ritning", onAction: { redraw(.new) }
-                    )
-                }
-            }
+            StartView(
+                workspace: workspace, onStart: start, onRedraw: redraw, onSignIn: { isSigningIn = true }, onOpenScan: { scanning = .kept($0) }
+            )
             .background { RitbyGround() }
-            .tabItem { Label("Skanna", systemImage: "viewfinder") }
+            .tabItem { Label(workspace.canScan ? "Skanna" : "Ny", systemImage: workspace.canScan ? "viewfinder" : "plus") }
             .tag(Place.scan)
 
             PlansView(
-                workspace: workspace, onSignIn: { isSigningIn = true }, onStart: start, onOpenRedraw: { redraw(.kept($0)) },
-                onOpenWeb: { webPlace = $0 }
+                workspace: workspace, onSignIn: { isSigningIn = true }, onStart: start, onRedraw: redraw, onOpenWeb: { webPlace = $0 }
             )
             .tabItem { Label("Planritningar", systemImage: "square.stack") }
             .badge(workspace.redraws.asking)
@@ -61,7 +49,7 @@ struct ContentView: View {
         .sensoryFeedback(Feel.starts, trigger: scanning != nil) { _, isScanning in isScanning }
         .preferredColorScheme(.dark)
         .sheet(isPresented: $isSigningIn, onDismiss: goOnAfterSignIn) { SignInView(sync: sync) }
-        .fullScreenCover(item: $scanning) { ScanFlow(sync: sync, finder: finder, start: $0, onSaved: putInPlace) }
+        .fullScreenCover(item: $scanning) { ScanFlow(sync: sync, finder: finder, start: $0, canScan: workspace.canScan, onSaved: putInPlace) }
         .fullScreenCover(item: $redrawing) { RedrawFlow(workspace: workspace, start: $0, onApproved: putInPlace) }
         .fullScreenCover(item: $webPlace, onDismiss: { Task { await workspace.library.refresh() } }) { WebPageView(workspace: workspace, place: $0) }
         .cameraIsOff($isCameraOff)
@@ -84,7 +72,9 @@ struct ContentView: View {
     }
 
     private func start() {
-        guard RoomCaptureSession.isSupported, scanning == nil else { return }
+        // Whatever it is that wants a scan to begin, a phone that cannot scan shows what it can do instead.
+        guard workspace.canScan else { return place = .scan }
+        guard scanning == nil else { return }
         Task {
             // The first time the phone asks whether it may know where it is, and only then does the camera open.
             await finder.begin()
@@ -99,7 +89,7 @@ struct ContentView: View {
 
     /// The office pays for the plan, so somebody has to be signed in before a drawing is photographed.
     private func redraw(_ start: Redrawing) {
-        if case .new = start {
+        if start.isNew {
             if sync.login == nil {
                 (afterSignIn, isSigningIn) = (start, true)
                 return

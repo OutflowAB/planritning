@@ -14,7 +14,8 @@ struct ResultView: View {
     let onEditAddress: () -> Void
     /// With where the paper lies on the screen, for it to fly from there.
     let onSave: (CGRect) -> Void
-    let onScanAgain: () -> Void
+    /// Nil on a phone that cannot scan.
+    let onScanAgain: (() -> Void)?
 
     @State private var paper = CGRect.zero
 
@@ -39,9 +40,11 @@ struct ResultView: View {
             // "En våning till" and "Ett rum till" come here, side by side and .ritbyQuiet.
             Button("Spara") { onSave(paper) }
                 .buttonStyle(.ritbyMain)
-            Button("Skanna om", action: onScanAgain)
-                .buttonStyle(.ritbyWords)
-                .padding(.top, 6)
+            if let onScanAgain {
+                Button("Skanna om", action: onScanAgain)
+                    .buttonStyle(.ritbyWords)
+                    .padding(.top, 6)
+            }
         }
         // Whoever cannot see the page hears that it is done.
         .onAppear { AccessibilityNotification.Announcement("Skanningen är klar").post() }

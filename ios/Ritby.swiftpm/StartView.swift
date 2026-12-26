@@ -1,16 +1,15 @@
 import SwiftUI
 
-/// The first page: a home that turns on the table, and the button that starts the scan. Under it the other thing one came to do.
+/// The first page: a home that turns on the table, and the button that starts the scan. Under it the other thing one came to do. A phone
+/// that cannot scan has that other thing here instead: an old drawing that becomes a plan, and the button that photographs one.
 struct StartView: View {
     let workspace: Workspace
     let onStart: () -> Void
-    /// An old drawing instead of a home.
-    let onRedraw: () -> Void
+    /// An old drawing instead of a home, or one that is being drawn or is done.
+    let onRedraw: (Redrawing) -> Void
     let onSignIn: () -> Void
     /// A scan that was finished but never saved.
     let onOpenScan: (Outbox.Waiting) -> Void
-    /// An old drawing that is being drawn, or that is done.
-    let onOpenRedraw: (Redraws.House.ID) -> Void
 
     @Environment(\.dynamicTypeSize) private var textSize
     private var sync: Sync { workspace.sync }
@@ -25,39 +24,83 @@ struct StartView: View {
                         .frame(minHeight: 44)
                 }
             }
-            RitbyHeading("Skanna en bostad")
+            RitbyHeading(workspace.canScan ? "Skanna en bostad" : "Gör om en gammal ritning")
                 .padding(.top, 18)
-            ShownHome()
+            shown
                 // The words and both buttons come first for whoever has set a very large text.
                 .frame(minHeight: textSize.isAccessibilitySize ? 60 : 200, maxHeight: .infinity)
-                .padding(.horizontal, -18)
-            // One thing at a time, and most days nothing.
-            Group {
-                if let scan = sync.unsaved.first {
-                    note("\(scan.name ?? "En skanning") är inte sparad än", { onOpenScan(scan) }) {
-                        PaperAtAnySize { PlanSheet(home: .of(scan), address: scan.name ?? "", comesUp: false) }
-                    }
-                } else if let house = workspace.redraws.houses.first(where: \.asks) ?? workspace.redraws.houses.first {
-                    note(words(for: house), { onOpenRedraw(house.id) }) { OldPaper(redraws: workspace.redraws, floor: house.floors[0].id) }
-                } else if !sync.hasScanned {
-                    Text("Gå långsamt längs väggarna och få med dörrar och fönster. Tryck på Klar när ni har gått hela varvet.")
-                        .font(.body)
-                        .foregroundStyle(Color.ritbySoft)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.bottom, 24)
-                }
+            note
+                .transition(.opacity)
+            buttons
+        }
+        .animation(Motion.says, value: sync.unsaved.count)
+    }
+
+    @ViewBuilder private var shown: some View {
+        if workspace.canScan {
+            ShownHome().padding(.horizontal, -18)
+        } else {
+            ShownPaper(office: sync.office).padding(.vertical, 22)
+        }
+    }
+
+    private var hasNews: Bool { !sync.unsaved.isEmpty || !workspace.redraws.houses.isEmpty }
+
+    /// One thing at a time, and most days nothing.
+    @ViewBuilder private var note: some View {
+        if let scan = sync.unsaved.first {
+            note("\(scan.name ?? "En skanning") är inte sparad än", { onOpenScan(scan) }) {
+                PaperAtAnySize { PlanSheet(home: .of(scan), address: scan.name ?? "", comesUp: false) }
             }
-            .transition(.opacity)
+        } else if let house = workspace.redraws.houses.first(where: \.asks) ?? workspace.redraws.houses.first {
+            note(words(for: house), { onRedraw(.kept(house.id)) }) { OldPaper(redraws: workspace.redraws, floor: house.floors[0].id) }
+        } else if workspace.canScan, !sync.hasScanned {
+            Text("Gå långsamt längs väggarna och få med dörrar och fönster. Tryck på Klar när ni har gått hela varvet.")
+                .font(.body)
+                .foregroundStyle(Color.ritbySoft)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, 24)
+        }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        let canRedraw = !workspace.access.isClosed
+        if workspace.canScan {
             Button(action: onStart) { Label("Starta skanning", systemImage: "viewfinder") }
                 .buttonStyle(.ritbyMain)
-            if !workspace.access.isClosed {
-                Button(action: onRedraw) { Label("Fota en gammal ritning", systemImage: "camera") }
+            if canRedraw {
+                Button { onRedraw(.new) } label: { Label("Fota en gammal ritning", systemImage: "camera") }
                     .buttonStyle(.ritbyWords)
                     .padding(.top, 6)
             }
+        } else {
+            if canRedraw {
+                Button { onRedraw(.new) } label: { Label("Fota ritningen", systemImage: "camera") }
+                    .buttonStyle(.ritbyMain)
+                Menu {
+                    Button("Bilder", systemImage: "photo.on.rectangle") { onRedraw(.photos) }
+                    Button("Filer", systemImage: "folder") { onRedraw(.files) }
+                } label: { Label("Välj bild eller PDF", systemImage: "photo.on.rectangle") }
+                    .menuStyle(.button)
+                    .buttonStyle(.ritbyWords)
+                    .padding(.top, 6)
+            } else {
+                Text(WebAccess.closedWords)
+                    .font(.body)
+                    .foregroundStyle(Color.ritbyInk)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if !hasNews {
+                Text("Med en iPhone Pro går det också att skanna.")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.ritbySoft)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 10)
+            }
         }
-        .animation(Motion.says, value: sync.unsaved.count)
     }
 
     private func words(for house: Redraws.House) -> String {

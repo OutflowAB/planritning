@@ -6,7 +6,8 @@ struct PlansView: View {
     let workspace: Workspace
     let onSignIn: () -> Void
     let onStart: () -> Void
-    let onOpenRedraw: (Redraws.House.ID) -> Void
+    /// An old drawing to begin with, or one that is on its way.
+    let onRedraw: (Redrawing) -> Void
     let onOpenWeb: (WebPlace) -> Void
 
     @State private var search = ""
@@ -89,7 +90,7 @@ struct PlansView: View {
             LazyVGrid(columns: columns, spacing: 30) {
                 if search.isEmpty {
                     ForEach(redraws.houses) { house in
-                        Button { onOpenRedraw(house.id) } label: { RedrawTile(redraws: redraws, house: house) }
+                        Button { onRedraw(.kept(house.id)) } label: { RedrawTile(redraws: redraws, house: house) }
                             .buttonStyle(PaperPress())
                     }
                 }
@@ -148,8 +149,10 @@ struct PlansView: View {
             Empty(words: "Logga in med samma konto som på webben, så ser ni kontorets planritningar här.", action: "Logga in", onAction: onSignIn)
         } else if let trouble = library.trouble {
             Empty(words: trouble, action: "Försök igen") { Task { await library.refresh() } }
-        } else if library.isFetched {
+        } else if library.isFetched, workspace.canScan {
             Empty(words: "Här samlas det ni skannar och fotar, och det finns på webben samtidigt.", action: "Starta skanning", onAction: onStart)
+        } else if library.isFetched {
+            Empty(words: "Här samlas det ni fotar och det kollegorna skannar, och det finns på webben samtidigt.", action: "Fota ritningen") { onRedraw(.new) }
         } else {
             ProgressView().tint(Color.ritbySoft).frame(maxWidth: .infinity, maxHeight: .infinity)
         }

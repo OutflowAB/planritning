@@ -275,7 +275,7 @@ struct ShownHome: View {
         .opacity(1 - lying)
     }
 
-    private static let home: HomeModel = {
+    static let home: HomeModel = {
         func wall(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, _ thickness: Double) -> ScanPlan.Wall {
             .init(start: PlanPoint(x: x1, y: y1), end: PlanPoint(x: x2, y: y2), thickness: thickness)
         }
