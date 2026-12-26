@@ -121,9 +121,8 @@ struct PaperLens: UIViewRepresentable {
         private func build() {
             guard let device = Self.back, let input = try? AVCaptureDeviceInput(device: device) else { return }
             session.beginConfiguration()
-            defer { session.commitConfiguration() }
             session.sessionPreset = .photo
-            guard session.canAddInput(input), session.canAddOutput(photos), session.canAddOutput(frames) else { return }
+            guard session.canAddInput(input), session.canAddOutput(photos), session.canAddOutput(frames) else { return session.commitConfiguration() }
             session.addInput(input)
             session.addOutput(photos)
             session.addOutput(frames)
@@ -133,6 +132,8 @@ struct PaperLens: UIViewRepresentable {
             for connection in [photos.connection(with: .video), frames.connection(with: .video)] {
                 if let connection, connection.isVideoRotationAngleSupported(90) { connection.videoRotationAngle = 90 }
             }
+            session.commitConfiguration()
+            // From here on the camera has the format it is to work in. A change of format would take away the zoom, and the sizes are the format's.
             // Twelve million points are plenty for the smallest text, and a larger picture only takes longer.
             let sizes = device.activeFormat.supportedMaxPhotoDimensions
             if let size = sizes.filter({ $0.width <= 4200 }).max(by: { $0.width < $1.width }) { photos.maxPhotoDimensions = size }

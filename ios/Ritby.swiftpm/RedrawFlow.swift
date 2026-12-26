@@ -71,7 +71,7 @@ struct RedrawFlow: View {
     @State private var isWritingAddress = false
     @State private var isSigningIn = false
     @State private var isDiscarding = false
-    /// Said once on every phone, and never again (App Review Guidelines, 5.1.2).
+    /// Asked before the first picture goes away, and again when somebody has signed out (App Review Guidelines, 5.1.2).
     @AppStorage(Self.isAllowedKey) private var isAllowed = false
     static let isAllowedKey = "redrawIsAllowed"
     @Environment(\.dismiss) private var dismiss

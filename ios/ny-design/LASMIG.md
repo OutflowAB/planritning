@@ -73,7 +73,7 @@ Appen är byggd och klickad igenom på en Mac, med en låtsaskamera och en låts
 **En gammal ritning**
 
 - [ ] Fota tio till tjugo riktiga ritningar, i olika ljus och på olika bord. Säger appen till när den ska, och låter den bli när bilden är bra? Gränserna i `PaperLimits.swift` är mätta på bilder från en dator och behöver troligen justeras.
-- [ ] Skärpan nära pappret, och en ritning som fotas med telefonen på sidan.
+- [ ] Kameran börjar i den vanliga linsen och inte i vidvinkeln (`build()` i `PaperLens.swift`). Skärpan nära pappret, och en ritning som fotas med telefonen på sidan.
 - [ ] **Bilder**: välj en, flera på en gång, och en som bara finns i iCloud. **Filer**: en PDF med flera sidor.
 - [ ] Rita om en riktig ritning hela vägen, stäng appen under tiden och kom tillbaka.
 
@@ -83,6 +83,7 @@ Appen är byggd och klickad igenom på en Mac, med en låtsaskamera och en låts
 - [ ] Dra i ljuset mellan den gamla och den nya ritningen.
 - [ ] Håll fingret på en plan i listan: menyn. Dela till Mail, AirDrop och **Spara bild**.
 - [ ] Det känns i handen när arket landar, när en bild är dålig och när något är godkänt. Rörelserna är jämna.
+- [ ] Rubriken, sökfältet och bladen under Planritningar börjar i samma linje.
 - [ ] Glaset på iOS 26, och samma sidor på en iPhone med iOS 17 eller 18.
 - [ ] Stor text i Inställningar, VoiceOver och Minska rörelse.
 
