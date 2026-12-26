@@ -8,6 +8,13 @@ extension SheetPlan {
         var sheet: SheetPlan
         /// The pieces of wall that came with the second one, in the sheet's own measures, to show in another colour.
         var added: [(from: PlanPoint, to: PlanPoint)]
+
+        /// As it lies on the page, with the balconies of both, and where the pieces lie there.
+        var onPage: (page: SheetOnPage, added: [(from: PlanPoint, to: PlanPoint)]) {
+            let seen = sheet.asScanned
+            let (_, pieces) = SheetPlan.moved(seen.scan, with: added.map { [$0.from, $0.to] }) { $0.squaredToThePage }
+            return (SheetOnPage(seen), pieces.map { ($0[0], $0[1]) })
+        }
     }
 
     /// Where another scan may lie on this one, the likeliest first. Empty when it fits nowhere. Takes some hundredths of a second for a

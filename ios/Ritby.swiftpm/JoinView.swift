@@ -34,25 +34,15 @@ private struct JoinedPaper: View {
     var body: some View {
         GeometryReader { paper in
             let wide = paper.size.width
-            // The pieces go along as shapes, to lie on the page as the home does.
-            let (_, shapes) = SheetPlan.moved(joined.sheet.asScanned.scan, with: joined.sheet.floors + joined.added.map { [$0.from, $0.to] }) { $0.squaredToThePage }
-            let (floors, pieces) = (shapes.prefix(joined.sheet.floors.count), shapes.dropFirst(joined.sheet.floors.count))
-            let home = HomeModel(joined.sheet.asScanned.scan)
-            HomeDrawing(home: home, lying: 1)
-                .background {
-                    // The first scan's floor is the home's own. Under it, all that both have seen.
-                    Canvas { context, size in
-                        let placed = SheetOnPage.Placed(low: home.low, high: home.high, wide: size.width, tall: size.height)
-                        for floor in floors { context.fill(Path { $0.addLines(floor.map(placed.at)) }, with: .color(.white)) }
-                    }
-                }
+            let (page, added) = joined.onPage
+            SheetPicture(page: page, lying: 1)
                 .overlay {
                     Canvas { context, size in
-                        let placed = SheetOnPage.Placed(low: home.low, high: home.high, wide: size.width, tall: size.height)
-                        for piece in pieces {
+                        let placed = SheetOnPage.Placed(low: page.home.low, high: page.home.high, wide: size.width, tall: size.height)
+                        for piece in added {
                             var line = Path()
-                            line.move(to: placed.at(piece[0]))
-                            line.addLine(to: placed.at(piece[1]))
+                            line.move(to: placed.at(piece.from))
+                            line.addLine(to: placed.at(piece.to))
                             context.stroke(line, with: .color(.ritbyBronze), style: StrokeStyle(lineWidth: max(HomeModel.usualThickness * placed.scale, 3.5), lineCap: .round))
                         }
                     }

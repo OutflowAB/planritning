@@ -107,8 +107,15 @@ check(!last.isEmpty && joined.sheet.joined(with: third, at: last[0]).sheet.scan.
 // What has been said about the first one stays: a balcony and a name.
 var said = left.naming(1, "Köket")
 said.outdoors = [Outdoors(name: "Balkong", outline: [P(x: 0.5, y: -1.5), P(x: 3, y: -1.5), P(x: 3, y: 0), P(x: 0.5, y: 0)], isGlazed: false)]
-let kept = said.joined(with: more, at: place[0]).sheet
+let both = said.joined(with: more, at: place[0]), kept = both.sheet
 check(kept.outdoors == said.outdoors && kept.scan.rooms.contains { $0.name == "Köket" }, "what has been said stays")
+// It is seen while one is asked whether the new part lies right, and the new walls are where the home's are.
+let asked = both.onPage
+check(asked.page.outdoors.map(\.there.name) == ["Balkong"], "the balcony is on the page with the question")
+check(!asked.added.isEmpty && asked.added.allSatisfy { piece in
+    let middle = (piece.from + piece.to) * 0.5
+    return (asked.page.home.blocks.map(\.corners) + asked.page.home.gaps).contains { $0.surrounds(middle) }
+}, "and the new pieces lie on its walls")
 let file = try! JSONDecoder().decode(SheetPlan.self, from: kept.jsonData())
 check(file.scan.walls.count == kept.scan.walls.count && file.outdoors == kept.outdoors, "and goes in the file")
 
