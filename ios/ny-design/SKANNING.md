@@ -4,6 +4,8 @@ Till Rodan. Läs [LASMIG.md](LASMIG.md) först, den är om hela appen. Här stå
 
 **Inget av det här har körts på en iPhone.** Det är byggt för Mac Catalyst och provat med påhittade rum i RoomPlans eget format. Kameran, LiDAR och värmen kan bara du prova. Listan längre ner säger vad som behöver provas och vad som ska hända.
 
+![Skanningen](skanning.jpg)
+
 ## I din kod
 
 Bara `RoomCaptureScreen.swift` är ändrad, i tre små commits. Allt nytt har tomma standardvärden, så anropet som finns i dag fungerar oförändrat.
