@@ -52,6 +52,17 @@ func check(_ condition: Bool, _ message: String, line: Int = #line) {
         }
         check(answer(nothing, Failed.deviceTooHot).isFailure, "without a wall there is nothing to keep")
 
+        // The same view for whoever asks for nothing that is new, as the app did before: only the size limit keeps a scan, and only it is
+        // called that.
+        func before(_ error: (any Error)?) -> (gave: Bool, wasTooLarge: Bool) {
+            var got = (gave: false, wasTooLarge: false)
+            let screen = RoomCaptureScreen(stopRequested: false, onFinish: { if case .success = $0 { got.gave = true } }, onLimitReached: { got.wasTooLarge = true })
+            screen.makeCoordinator().captureView(didPresent: home, error: error)
+            return got
+        }
+        check(before(nil) == (true, false) && before(Failed.exceedSceneSizeLimit) == (true, true), "a finished scan, and one that grew too large")
+        for error in [Failed.deviceTooHot, .worldTrackingFailure, .internalError] { check(before(error) == (false, false), "\(error) is a failure, and not a matter of size") }
+
         // What comes of it: RoomPlan's room, or else what it had found until then.
         var one = walk()
         one.saw(kitchen)

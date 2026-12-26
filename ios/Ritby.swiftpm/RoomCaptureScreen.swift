@@ -10,14 +10,15 @@ struct RoomCaptureScreen: UIViewRepresentable {
     /// RoomPlan's own small model at the foot of the picture. Off when something else lies there.
     var showsModel = true
     /// What RoomPlan has found so far, as often as it has something new.
-    var onProgress: (CapturedRoom) -> Void = { _ in }
+    var onProgress: ((CapturedRoom) -> Void)?
     /// The session that RoomPlan scans in, once, when the scan has begun. To look at, not to change.
     var onSession: (ARSession) -> Void = { _ in }
     var onFinish: (Result<CapturedRoom, any Error>) -> Void
-    /// Called just before `onFinish` when the scan ended by itself but still gave a room.
+    /// Called just before `onFinish` when the scan hit RoomPlan's size limit but still gave a room.
     var onLimitReached: () -> Void = {}
-    /// Called after it, with why.
-    var onEndedEarly: (any Error) -> Void = { _ in }
+    /// With this a scan that ended by itself is kept if it has walls, whatever ended it. Called just before `onFinish`, with why.
+    /// Without it only the size limit keeps one, and every other error is a failure.
+    var onEndedEarly: ((any Error) -> Void)?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(onFinish: onFinish, onLimitReached: onLimitReached)
@@ -26,7 +27,7 @@ struct RoomCaptureScreen: UIViewRepresentable {
     func makeUIView(context: Context) -> RoomCaptureView {
         let view = RoomCaptureView(frame: .zero)
         view.delegate = context.coordinator
-        view.captureSession.delegate = context.coordinator
+        if onProgress != nil { view.captureSession.delegate = context.coordinator }
         view.isModelEnabled = showsModel
         view.captureSession.run(configuration: RoomCaptureSession.Configuration())
         onSession(view.captureSession.arSession)
@@ -54,9 +55,9 @@ struct RoomCaptureScreen: UIViewRepresentable {
     @objc(SMRoomCaptureCoordinator)
     final class Coordinator: NSObject, @preconcurrency RoomCaptureViewDelegate, RoomCaptureSessionDelegate {
         var onFinish: (Result<CapturedRoom, any Error>) -> Void
-        var onProgress: (CapturedRoom) -> Void = { _ in }
+        var onProgress: ((CapturedRoom) -> Void)?
         var onLimitReached: () -> Void
-        var onEndedEarly: (any Error) -> Void = { _ in }
+        var onEndedEarly: ((any Error) -> Void)?
         var isStopped = false
 
         init(onFinish: @escaping (Result<CapturedRoom, any Error>) -> Void, onLimitReached: @escaping () -> Void) {
@@ -71,7 +72,7 @@ struct RoomCaptureScreen: UIViewRepresentable {
 
         // Apple does not say which thread this comes on.
         nonisolated func captureSession(_ session: RoomCaptureSession, didUpdate room: CapturedRoom) {
-            Task { @MainActor in onProgress(room) }
+            Task { @MainActor in onProgress?(room) }
         }
 
         func captureView(shouldPresent roomDataForProcessing: CapturedRoomData, error: (any Error)?) -> Bool {
@@ -80,11 +81,12 @@ struct RoomCaptureScreen: UIViewRepresentable {
 
         func captureView(didPresent processedResult: CapturedRoom, error: (any Error)?) {
             if let error {
-                // Too big a scene ends the scan, and so do heat and a phone that lost its place, but RoomPlan still
-                // builds the room scanned so far.
-                if (error as? RoomCaptureSession.CaptureError) == .exceedSceneSizeLimit || !processedResult.walls.isEmpty {
-                    onLimitReached()
-                    onEndedEarly(error)
+                // Too big a scene ends the scan, but RoomPlan still builds the room scanned so far.
+                let isTooLarge = (error as? RoomCaptureSession.CaptureError) == .exceedSceneSizeLimit
+                if isTooLarge { onLimitReached() }
+                // So it does after heat, and when the phone has lost its place.
+                if isTooLarge || (onEndedEarly != nil && !processedResult.walls.isEmpty) {
+                    onEndedEarly?(error)
                     onFinish(.success(processedResult))
                 } else {
                     onFinish(.failure(error))
