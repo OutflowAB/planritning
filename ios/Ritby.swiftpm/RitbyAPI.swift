@@ -196,8 +196,11 @@ nonisolated struct RitbyAPI {
         try await call("GET", address).0
     }
 
+    /// Bytes. The web takes no more than this in one request.
+    static let largest = 4_000_000
+
     /// The request for one scan. The files are JSON already, so they are wrapped as they are.
-    static func body(scan: Data, roomPlan: Data?, name: String?, label: House.Label? = nil, limit: Int = 4_000_000) throws -> Data {
+    static func body(scan: Data, roomPlan: Data?, name: String?, label: House.Label? = nil, limit: Int = largest) throws -> Data {
         var body = Data(#"{"scan":"#.utf8) + scan
         // Only for looking into a scan that came out wrong, so it stays at home when there is no room for it.
         if let roomPlan, body.count + roomPlan.count + 1000 <= limit { body += Data(#","roomPlan":"#.utf8) + roomPlan }

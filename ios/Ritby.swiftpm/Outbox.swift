@@ -92,7 +92,10 @@ actor Outbox {
 
     private func rewrite(_ file: String, _ change: (Data) throws -> Data) throws {
         guard let place = place(of: file) else { return }
-        let old = try Data(contentsOf: place), new = try change(old)
+        let old = try Data(contentsOf: place)
+        var new = try change(old)
+        // What has been said about it may have made it too large to be sent.
+        if new.count > RitbyAPI.largest { new = RitbyAPI.body(withoutRoomPlan: new) }
         guard new != old else { return }
         do {
             try new.write(to: place, options: .atomic)
@@ -100,6 +103,13 @@ actor Outbox {
             // No room for it all once more on a full phone.
             try RitbyAPI.body(withoutRoomPlan: new).write(to: place, options: .atomic)
         }
+    }
+
+    /// Without RoomPlan's own data. False when it was not there, or could not be taken away.
+    private func isLighter(_ file: String) -> Bool {
+        guard let place = place(of: file), let old = try? Data(contentsOf: place) else { return false }
+        let new = RitbyAPI.body(withoutRoomPlan: old)
+        return new != old && (try? new.write(to: place, options: .atomic)) != nil
     }
 
     /// When the person presses "Spara", or says that one that may have arrived has not.
@@ -193,6 +203,8 @@ actor Outbox {
                 if failure.needsLogin { return .needsLogin(failure.message) }
                 // A login of the phone's own, and a web that no longer knows of any. The old way needs another one.
                 if failure.isOlderWeb, api.token != nil { return .needsLogin("Logga in igen, så kommer allt på plats.") }
+                // Too large with everything RoomPlan gave. The scan itself is a hundredth of that, and goes without it.
+                if failure.status == 413, isLighter(called(file)) { continue }
                 if failure.isFinal {
                     refused[called(file)] = failure.message
                 } else if failure.status >= 500, failure.retryAfter == nil {

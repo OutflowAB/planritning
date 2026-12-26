@@ -264,6 +264,40 @@ do {
     check(sync.queue.isEmpty && phone.files == 0, "until it is thrown away")
 }
 
+// Too large with all that RoomPlan gave: it goes without that, and is refused only when the scan itself is too large. On today's web too.
+for (web, way) in [(whole, "/scans/"), (older, "/api/blank-floorplan")] {
+    Web.answer = web
+    let phone = Phone()
+    let sync = phone.open()
+    try await sync.signIn(email: "a@b.se", password: "x")
+    @Sendable nonisolated func isLarge(_ call: Web.Call) -> Bool { call.path.contains(way) && call.method != "GET" }
+    Web.answer = { call in isLarge(call) && String(decoding: call.body, as: UTF8.self).contains("roomPlan") ? .init(status: 413, json: "FUNCTION_PAYLOAD_TOO_LARGE") : web(call) }
+    Web.forgetCalls()
+    let file = try await sync.add(scan: scan, roomPlan: Data(#"{"rum":[1.1]}"#.utf8), name: "Ekvägen 12")
+    await until("it goes without") { sync.queue.isEmpty }
+    let sent = Web.calls.filter(isLarge).map { String(decoding: $0.body, as: UTF8.self) }
+    check(sent.count == 2 && sent[1] == #"{"name":"Ekvägen 12","scan":"# + String(decoding: scan, as: UTF8.self) + "}" && !file.isEmpty, "once more, with the scan as it was")
+    Web.answer = { call in isLarge(call) ? .init(status: 413, json: "FUNCTION_PAYLOAD_TOO_LARGE") : web(call) }
+    Web.forgetCalls()
+    let large = try await sync.add(scan: scan, roomPlan: Data(#"{"rum":[1.1]}"#.utf8), name: nil)
+    await until("it says why") { sync.refusal(of: large) != nil }
+    check(Web.calls.filter(isLarge).count == 2, "and no more than that")
+}
+
+// What is said about a scan may make the request too large to be sent. What RoomPlan gave is what has to go.
+do {
+    let phone = Phone(), sync = phone.open()
+    let raw = Data(("\"" + String(repeating: "a", count: RitbyAPI.largest - scan.count - 1200) + "\"").utf8)
+    let file = try await sync.keep(scan: scan, roomPlan: raw, name: "Ekvägen 12")
+    let place = phone.folder.appending(path: "\(file).kept")
+    check(try Data(contentsOf: place).count > raw.count, "it is there while there is room for it")
+    var large = try JSONDecoder().decode(ScanPlan.self, from: scan)
+    large.rooms = (0..<60).map { .init(name: "Rum \($0)", center: PlanPoint(x: Double($0), y: 0), outline: nil) }
+    try await sync.change(file, scan: large.jsonData())
+    let now = try Data(contentsOf: place)
+    check(now.count < raw.count && sync.queue[0].scan.rooms.count == 60 && sync.queue[0].name == "Ekvägen 12", "and gives way to what has been said: \(now.count)")
+}
+
 // A finished scan is on the phone before anybody has pressed anything, and is not sent until somebody does.
 do {
     Web.answer = whole
