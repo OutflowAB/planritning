@@ -83,7 +83,7 @@ struct ShownPaper: View {
     static let home: HomeModel = {
         var home = ShownHome.home
         func room(_ name: String, _ x: Double, _ y: Double) -> ScanPlan.Room { .init(name: name, center: PlanPoint(x: x, y: y)) }
-        home.rooms = [room("Vardagsrum", 2.25, 2.5), room("Kök", 7.1, 1.6), room("Hall", 7.1, 4.05), room("Sovrum", 1.8, 7), room("Bad", 5.15, 7), room("Sovrum", 8.15, 7)]
+        home.rooms = [room("Vardagsrum", 2.25, 2.5), room("Kök", 7.1, 1.6), room("Hall", 7.1, 3.62), room("Sovrum", 1.8, 7), room("Bad", 5.15, 7), room("Sovrum", 8.15, 7)]
         return home
     }()
 }
